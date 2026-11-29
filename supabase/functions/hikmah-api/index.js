@@ -17,6 +17,7 @@ var gameErrors = {
   signin_multi: ["Sign in to play with friends.", "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0644\u0644\u0639\u0628 \u0645\u0639 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621."],
   active_solo: ["Finish or leave your current solo game first.", "\u0623\u0643\u0645\u0644 \u0644\u0639\u0628\u062A\u0643 \u0627\u0644\u0641\u0631\u062F\u064A\u0629 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0623\u0648 \u063A\u0627\u062F\u0631\u0647\u0627 \u0623\u0648\u0644\u0627\u064B."],
   active_multi: ["Finish or leave your current multi game first.", "\u0623\u0643\u0645\u0644 \u0645\u0628\u0627\u0631\u0627\u062A\u0643 \u0627\u0644\u062D\u0627\u0644\u064A\u0629 \u0623\u0648 \u063A\u0627\u062F\u0631\u0647\u0627 \u0623\u0648\u0644\u0627\u064B."],
+  too_many_games: ["You have too many games in progress. Finish or leave one first.", "\u0639\u0646\u062F\u0643 \u0623\u0644\u0639\u0627\u0628 \u062C\u0627\u0631\u064A\u0629 \u0643\u062B\u064A\u0631\u0629. \u0623\u0643\u0645\u0644 \u0648\u062D\u062F\u0629 \u0645\u0646\u0647\u0627 \u0623\u0648 \u063A\u0627\u062F\u0631\u0647\u0627 \u0623\u0648\u0644\u0627\u064B."],
   insufficient_puzzles: ["Not enough puzzles in this language yet.", "\u0644\u0627 \u062A\u0648\u062C\u062F \u0623\u0644\u063A\u0627\u0632 \u0643\u0627\u0641\u064A\u0629 \u0628\u0647\u0630\u0647 \u0627\u0644\u0644\u063A\u0629 \u0628\u0639\u062F."],
   signin_join: ["Sign in to join a room.", "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0644\u0644\u0627\u0646\u0636\u0645\u0627\u0645 \u0625\u0644\u0649 \u063A\u0631\u0641\u0629."],
   room_missing: ["Room not found.", "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u063A\u0631\u0641\u0629."],
@@ -1661,11 +1662,12 @@ async function requireAdmin() {
 function contentRow(r) {
   return { ...r, choices: JSON.parse(r.choices), clues: JSON.parse(r.clues) };
 }
+var MAX_OPEN_GAMES = 20;
 async function createRoom(kind, locale, mode, u) {
   if (!["mcq", "letters", "cryptogram"].includes(kind) || !["en", "ar"].includes(locale)) throw new GameError("Choose a game and language.");
   if (mode === "multi" && !u.signed) throw new GameError("Sign in to play with friends.", 401);
-  const active = await one("SELECT r.id FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.mode=? AND r.status IN ('waiting','active') AND r.updated_at>? ORDER BY r.created_at DESC LIMIT 1", u.id, mode, now() - 36e5);
-  if (active) throw new GameError("Finish or leave your current " + mode + " game first.");
+  const open = await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')", u.id);
+  if (open.n >= MAX_OPEN_GAMES) throw new GameError("You have too many games in progress. Finish or leave one first.");
   const total = mode === "multi" ? 5 : 10;
   const rows = await many("SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT ?", kind, locale, u.id, total);
   if (rows.length < (mode === "multi" ? 5 : 1)) throw new GameError("Not enough puzzles in this language yet.");
@@ -2257,7 +2259,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-24-monitoring";
+var BACKEND_VERSION = "2026-11-29-multigame";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
