@@ -56,7 +56,10 @@ const skip=await s.createRoom('letters','en','solo',b);st=await s.roomState(skip
 const g=await s.createRoom('letters','en','solo',guest);st=await s.roomState(g.id,guest);await assert.rejects(()=>s.roomState(g.id,a),/Join/);rd=await s.one('SELECT * FROM rounds WHERE id=?',st.round.id);await s.submit(g.id,rd.id,solve(JSON.parse(rd.snapshot)),guest);assert.equal((await s.one('SELECT COUNT(*) n FROM wallet WHERE user=?',guest.id)).n,0);
 assert.deepEqual((await s.dashboard(guest)).active.map(room=>room.id),[g.id]);
 assert.deepEqual((await s.dashboard({...guest,id:'g_other'})).active,[]);
-await assert.rejects(()=>s.createRoom('mcq','ar','solo',guest),/Finish or leave/);
+// A second, different game can start while the first is still open.
+const parallel=await s.createRoom('mcq','ar','solo',guest);
+assert.deepEqual((await s.dashboard(guest)).active.map(room=>room.id).sort(),[g.id,parallel.id].sort());
+await s.leaveRoom(parallel.id,guest.id);
 const resumed=await s.roomState(g.id,guest);
 assert.equal(resumed.round.id,st.round.id);
 assert.equal(resumed.round.outcome,'solved');

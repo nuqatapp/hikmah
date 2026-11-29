@@ -7,6 +7,7 @@ export const gameErrors={
   signin_multi:["Sign in to play with friends.","سجّل الدخول للعب مع الأصدقاء."],
   active_solo:["Finish or leave your current solo game first.","أكمل لعبتك الفردية الحالية أو غادرها أولاً."],
   active_multi:["Finish or leave your current multi game first.","أكمل مباراتك الحالية أو غادرها أولاً."],
+  too_many_games:["You have too many games in progress. Finish or leave one first.","عندك ألعاب جارية كثيرة. أكمل وحدة منها أو غادرها أولاً."],
   insufficient_puzzles:["Not enough puzzles in this language yet.","لا توجد ألغاز كافية بهذه اللغة بعد."],
   signin_join:["Sign in to join a room.","سجّل الدخول للانضمام إلى غرفة."],
   room_missing:["Room not found.","لم يتم العثور على الغرفة."],
