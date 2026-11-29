@@ -4,7 +4,7 @@ import {siteIdentity} from './site-identity';
 import {noteBackendVersion} from './monitoring/backend-version';
 import {reportServerFailure} from './monitoring/server';
 
-export type BackendResource='game' | 'avatar' | 'signup-consent' | 'signup-guard' | 'health-event';
+export type BackendResource='game' | 'avatar' | 'signup-consent' | 'signup-guard' | 'email-guard' | 'health-event';
 export async function proxyBackend(request: Request, resource: BackendResource, proof?:string) {
   let stage='configuration';
   try {
@@ -37,7 +37,7 @@ export async function proxyBackend(request: Request, resource: BackendResource, 
     const body = request.method === 'POST' ? await request.arrayBuffer() : undefined;
     if ((body?.byteLength || 0) > limit) return Response.json({error: 'Request is too large.'}, {status: 413});
     stage='identity';
-    const actor = resource.startsWith('signup-')||resource==='health-event'?null:await siteIdentity();
+    const actor = resource.startsWith('signup-')||resource==='email-guard'||resource==='health-event'?null:await siteIdentity();
     stage='upstream';
     const response = await fetch(target, {
       method: 'POST',

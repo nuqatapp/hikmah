@@ -21,6 +21,7 @@ const automaticHash='c'.repeat(64);
 const mismatchedHash='d'.repeat(64);
 const otherBrowserHash='e'.repeat(64);
 const consumedEmailTokens=new Set();
+let emailGuard=200;const emailGuardDigests=[],sentLinks=[];
 const prefixedEmailToken='pkce_'+'b'.repeat(56);
 const mock = createServer(async (request,response) => {
   response.setHeader('Content-Type','application/json');
@@ -43,6 +44,10 @@ const mock = createServer(async (request,response) => {
     if(!['a'.repeat(64),prefixedEmailToken,automaticHash,mismatchedHash,otherBrowserHash].includes(input.token_hash)||consumedEmailTokens.has(key)){response.statusCode=400;response.end('{"message":"Invalid or expired token"}');return;}
     consumedEmailTokens.add(key);response.end(JSON.stringify(session));return;
   }
+  if(request.url.startsWith('/auth/v1/recover')||request.url.startsWith('/auth/v1/resend')) {
+    let body='';for await(const chunk of request)body+=chunk;
+    sentLinks.push(request.url.split(/[/?]/)[3]+':'+JSON.parse(body).email);response.end('{}');return;
+  }
   if(request.url.startsWith('/auth/v1/logout')) {response.statusCode=deletedAccount?404:200;response.end(deletedAccount?'{"message":"User not found"}':'{}');return;}
   if(request.url.startsWith('/auth/v1/token')) {
     let body='';for await(const chunk of request)body+=chunk;
@@ -54,6 +59,13 @@ const mock = createServer(async (request,response) => {
       assert.match(request.headers['x-hikmah-proof'],/^[0-9a-f]{64}$/);
       assert.match(request.headers['x-hikmah-client'],/^[0-9a-f]{64}$/);
       response.end(JSON.stringify({ticket:uuid}));return;
+    }
+    if(new URL(request.url,'http://localhost').searchParams.get('resource')==='email-guard'){
+      assert(!request.headers['x-hikmah-actor']);
+      assert.match(request.headers['x-hikmah-client'],/^[0-9a-f]{64}$/);
+      let body='';for await(const chunk of request)body+=chunk;
+      emailGuardDigests.push(JSON.parse(body).address);assert(!body.includes('@'),'the backend never receives the address');
+      response.statusCode=emailGuard;response.end(emailGuard===429?'{"code":"over_request_rate_limit"}':'{"ok":true}');return;
     }
     if(new URL(request.url,'http://localhost').searchParams.get('resource')==='health-event'){
       // Handled sign-in failures are counted by fixed reason only: no actor, address or account data.
@@ -194,6 +206,21 @@ try {
   assert.equal(reused.headers.get('location'),'/login?error=callback','used tokens cannot sign in twice');
   const invalidUpstream=await fetch(verificationUrl,{method:'POST',headers:{Origin:origin},body:form('email','z'.repeat(64)),redirect:'manual'});
   assert.equal(invalidUpstream.headers.get('location'),'/login?error=callback','only Supabase can authenticate a token that passes the shape check');
+  const link=(body,from=origin)=>fetch(origin+'/auth/email-link',{method:'POST',headers:{Origin:from,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await link({kind:'reset',email:'Player@Example.invalid'},'https://evil.invalid')).status,403);
+  assert.equal((await link({kind:'invite',email:'player@example.invalid'})).status,400);
+  assert.equal(sentLinks.length,0);
+  assert.deepEqual(await (await link({kind:'reset',email:'Player@Example.invalid'})).json(),{ok:true});
+  assert.deepEqual(await (await link({kind:'resend',email:'player@example.invalid',next:'https://evil.invalid'})).json(),{ok:true});
+  assert.deepEqual(sentLinks,['recover:Player@Example.invalid','resend:player@example.invalid']);
+  assert.match(emailGuardDigests[0],/^[0-9a-f]{64}$/);assert.equal(emailGuardDigests[0],emailGuardDigests[1],'the limit follows the address, whatever its letter case');
+  emailGuard=429;
+  const limitedLink=await link({kind:'reset',email:'player@example.invalid'});
+  assert.equal(limitedLink.status,429);assert.equal((await limitedLink.json()).code,'over_email_send_rate_limit');
+  assert.equal(sentLinks.length,2,'a limited request sends no email');
+  emailGuard=404;
+  assert.equal((await link({kind:'reset',email:'player@example.invalid'})).status,200,'a backend without the guard must not block password recovery');
+  assert.equal(sentLinks.length,3);
   const blocked=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:'https://evil.invalid'},redirect:'manual'});
   assert.equal(blocked.status,403);
   const logout=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:origin},redirect:'manual'});

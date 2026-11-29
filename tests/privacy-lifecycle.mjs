@@ -97,6 +97,11 @@ try{
  for(let i=1;i<=3;i++)assert.equal(await s.reserveRequest('signup',client,String(i).repeat(64)),null);
  assert.equal((await s.reserveRequest('signup',client,'4'.repeat(64))).status,429);
  assert.equal((await s.reserveRequest('signup','b'.repeat(64),'1'.repeat(64))).status,400,'proof cannot be reused from another IP');
+ for(let i=0;i<5;i++)assert.equal(await s.reserveRequest('email',client),null);
+ assert.equal((await s.reserveRequest('email',client)).status,429,'a visitor can request five account emails an hour');
+ for(let i=0;i<3;i++)assert.equal(await s.reserveRequest('address','c'.repeat(64)),null);
+ assert.equal((await s.reserveRequest('address','c'.repeat(64))).status,429,'one address receives at most three account emails an hour');
+ assert.equal(await s.reserveRequest('address','d'.repeat(64)),null,'limits are per address');
  const maintenance=await s.runPrivacyMaintenance({});assert.equal(maintenance.storageJobsCompleted,1);
  assert.equal(await s.one('SELECT id FROM rooms WHERE id=?',oldGuest.id),null,'expired guest game is purged');
  assert(await s.one('SELECT id FROM rooms WHERE id=?',legacy.id),'signed-in game is preserved');

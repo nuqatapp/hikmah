@@ -43,10 +43,8 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     if(busy||resendUntil)return;
     setBusy(true);setResendStatus(null);
     try{
-      const callback=new URL('/auth/callback',location.origin);
-      callback.searchParams.set('next',safeNext(next));
-      const {error}=await browserAuth().auth.resend({type:'signup',email:signupEmail,options:{emailRedirectTo:callback.toString()}});
-      if(error)throw error;
+      const response=await fetch('/auth/email-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'resend',email:signupEmail,next})});
+      if(!response.ok)throw new Error('resend');
       setResendStatus('sent');
     }catch{setResendStatus('failed')}
     finally{setResendUntil(Date.now()+60_000);setBusy(false)}
@@ -76,15 +74,14 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         return;
       }
       const client = browserAuth();
-      const callback = window.location.origin + '/auth/callback';
       if (mode === 'signin') {
         const {error} = await client.auth.signInWithPassword({email, password});
         if (error) throw new Error(t('Sign-in failed. Check your email, password and email confirmation.', 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.'));
         window.location.assign(safeNext(next)); return;
       }
       if (mode === 'forgot') {
-        const {error} = await client.auth.resetPasswordForEmail(email, {redirectTo: callback + '?next=/reset-password'});
-        if (error) throw error;
+        const response = await fetch('/auth/email-link', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'reset', email})});
+        if (!response.ok) throw Object.assign(new Error(t('Please try again.', 'حاول مرة أخرى.')), {code: (await response.json().catch(() => ({}))).code});
         setMessage(t('If an account exists, a password reset link has been sent.', 'إذا كان الحساب موجودًا، فستصلك رسالة لإعادة تعيين كلمة المرور.'));
         setMessageCode('reset_sent');
       } else {

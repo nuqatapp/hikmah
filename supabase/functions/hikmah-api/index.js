@@ -1791,9 +1791,10 @@ async function dashboard(u) {
 }
 
 // backend/request-guard.ts
+var LIMITS = { signup: 3, create: 12, email: 5, address: 3 };
 async function reserveRequest(op, client, proof, now2 = Date.now()) {
   if (!client || !/^[a-f0-9]{64}$/.test(client)) return Response.json({ error: "Request verification unavailable." }, { status: 503 });
-  const size = 3600, hour = Math.floor(now2 / (size * 1e3)), limit = op === "signup" ? 3 : 12;
+  const size = 3600, hour = Math.floor(now2 / (size * 1e3)), limit = LIMITS[op];
   const counter = "guard:" + new Date(now2).toISOString().slice(0, 10) + ":" + op + ":" + hour + ":" + client;
   const row = await one(`INSERT INTO site_settings(key,value) VALUES(?,'1')
     ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(site_settings.value AS INTEGER)+1 AS TEXT)
@@ -2259,7 +2260,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-leaderboard";
+var BACKEND_VERSION = "2026-11-29-leaderboard-2";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2378,6 +2379,10 @@ async function route(request, meta) {
         await run("INSERT INTO site_settings(key,value) VALUES(?,?)", "admit:" + digest, String(Date.now() + 3e5));
         return Response.json({ ticket });
       });
+    }
+    if (resource === "email-guard" && method === "POST") {
+      const { address } = await request.json();
+      return withDatabase(sql, async () => await reserveRequest("email", request.headers.get("x-hikmah-client")) || await reserveRequest("address", typeof address === "string" ? address : null) || Response.json({ ok: true }));
     }
     if (resource === "signup-consent" && method === "POST") {
       const body2 = await request.text();

@@ -70,6 +70,12 @@ async function route(request: Request, meta: RequestMeta): Promise<Response> {
         return Response.json({ticket});
       });
     }
+    // Caps confirmation and password-reset emails per visitor and per recipient.
+    if(resource==='email-guard'&&method==='POST'){
+      const {address}=await request.json();
+      return withDatabase(sql,async()=>await reserveRequest('email',request.headers.get('x-hikmah-client'))
+        ||await reserveRequest('address',typeof address==='string'?address:null)||Response.json({ok:true}));
+    }
     // Called only by the trusted site signup handler, never by the game API.
     if(resource==='signup-consent'&&method==='POST'){
       const body=await request.text();
