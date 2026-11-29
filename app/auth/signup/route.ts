@@ -27,8 +27,8 @@ export async function POST(request:Request) {
     validateAccountConsent(input.consent);
   } catch {return reply({code:'signup_consent',error:'Accept the account terms and provide the required consent.'},400)}
   const {email,password,name,consent,next}=input;
-  if(typeof email!=='string'||!email.trim()||email.length>254||typeof password!=='string'||password.length<12||password.length>128||typeof name!=='string'||name.trim().length<2||name.trim().length>40)
-    return reply({code:'signup_fields',error:'Enter a nickname, email and password of at least 12 characters.'},400);
+  if(typeof email!=='string'||!email.trim()||email.length>254||typeof password!=='string'||password.length<8||password.length>128||typeof name!=='string'||name.trim().length<2||name.trim().length>40)
+    return reply({code:'signup_fields',error:'Enter a nickname, email and password of at least 8 characters.'},400);
   const proof=await verifySignupChallenge(input.altcha);
   if(!proof)return reply({code:'captcha',error:'Complete verification again.'},400);
   const guard=await proxyBackend(new Request(request.url,{method:'POST',headers:{'x-nf-client-connection-ip':request.headers.get('x-nf-client-connection-ip')||'','content-type':'application/json'},body:JSON.stringify({email:email.trim()})}),'signup-guard',proof);

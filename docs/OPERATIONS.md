@@ -92,7 +92,7 @@ PR 1 was merged as `100075aa04977acbd4bd964eecfa7d1e25822118`. Production Netlif
 
 Netlify registered `privacy-maintenance` for `0 3 * * *` (06:00 Saudi time); this proves registration, not a completed scheduled run. Production proxy and scheduled function both have the existing Functions-scoped backend URL/token. Deployment metadata reports Netlify functions in `us-east-2`; Supabase is Frankfurt. The Supabase organization is currently Free, and the owner reports no outside backups/exports. Current plan documentation provides no automatic daily backups for Free and lists one-day API/database log retention; confirm actual dashboard changes before relying on these defaults. Do not describe backups as guaranteed. Preserve all 13 unlinked legacy profiles.
 
-The latest Supabase security advisor reports leaked-password protection disabled. This optional provider feature requires Pro or above; do not incur an upgrade without the owner's decision. The app requests at least 12 characters, which does not substitute for provider-enforced compromised-password checks. Custom SMTP remains necessary; a retry again hit the sending limit.
+The latest Supabase security advisor reports leaked-password protection disabled. This optional provider feature requires Pro or above; do not incur an upgrade without the owner's decision. The app requests at least 8 characters, which does not substitute for provider-enforced compromised-password checks. Custom SMTP remains necessary; a retry again hit the sending limit.
 
 ### Final multiplayer and erasure verification
 
