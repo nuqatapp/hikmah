@@ -28,12 +28,15 @@ export async function POST(request:Request) {
     if(form.get('automatic')==='1'){
       const expected=marker?.userId;
       const config=authConfig();
-      if(type!=='email'||!expected||!config)return fail();
+      if(type!=='email'||!config)return fail();
+      // Automatic confirmation must never replace a session. Without the marker of a
+      // signup in this browser it is allowed only when nobody is signed in here.
+      if(!expected&&(await client.auth.getUser()).data.user)return fail();
       // Verify in an isolated client. A token for a different account must
       // never replace this browser's session during automatic confirmation.
       const verifier=createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
       const {data,error}=await verifier.auth.verifyOtp({token_hash:token,type});
-      if(error||!data.session||data.user?.id!==expected){await noteAuthFailure('confirm_failed',new URL(request.url).origin);return fail()}
+      if(error||!data.session||!data.user||(expected&&data.user.id!==expected)){await noteAuthFailure('confirm_failed',new URL(request.url).origin);return fail()}
       const {error:sessionError}=await client.auth.setSession(data.session);
       if(sessionError)return fail();
       verifiedUserId=data.user.id;

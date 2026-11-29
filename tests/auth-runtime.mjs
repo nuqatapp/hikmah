@@ -19,6 +19,7 @@ let signups=0;
 const attestations=[],healthEvents=[];
 const automaticHash='c'.repeat(64);
 const mismatchedHash='d'.repeat(64);
+const otherBrowserHash='e'.repeat(64);
 const consumedEmailTokens=new Set();
 const prefixedEmailToken='pkce_'+'b'.repeat(56);
 const mock = createServer(async (request,response) => {
@@ -39,7 +40,7 @@ const mock = createServer(async (request,response) => {
     emailVerifications++;
     let body='';for await(const chunk of request)body+=chunk;
     const input=JSON.parse(body),key=input.type+':'+input.token_hash;
-    if(!['a'.repeat(64),prefixedEmailToken,automaticHash,mismatchedHash].includes(input.token_hash)||consumedEmailTokens.has(key)){response.statusCode=400;response.end('{"message":"Invalid or expired token"}');return;}
+    if(!['a'.repeat(64),prefixedEmailToken,automaticHash,mismatchedHash,otherBrowserHash].includes(input.token_hash)||consumedEmailTokens.has(key)){response.statusCode=400;response.end('{"message":"Invalid or expired token"}');return;}
     consumedEmailTokens.add(key);response.end(JSON.stringify(session));return;
   }
   if(request.url.startsWith('/auth/v1/logout')) {response.statusCode=deletedAccount?404:200;response.end(deletedAccount?'{"message":"User not found"}':'{}');return;}
@@ -165,17 +166,22 @@ try {
   assert(!duplicate.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_signup=')));
   const landing=origin+'/auth/confirm?type=email&token_hash='+automaticHash;
   const checksBeforeAuto=emailVerifications;
-  for(const headers of [{Cookie:pendingCookie},{'Sec-Fetch-User':'?1'}]){
+  for(const headers of [{},{Cookie:pendingCookie},{Cookie:cookie,'Sec-Fetch-User':'?1'}]){
     const response=await fetch(landing,{headers});
-    assert(!(await response.text()).includes('name="automatic"'),'auto-submit requires a browser marker and user gesture');
+    assert(!(await response.text()).includes('name="automatic"'),'auto-submit requires a user gesture and must not replace a signed-in session');
   }
+  const otherBrowser=await fetch(landing,{headers:{'Sec-Fetch-User':'?1'}});
+  assert((await otherBrowser.text()).includes('name="automatic"'),'a person opening the link in a signed-out browser is confirmed directly');
   const sameBrowser=await fetch(landing,{headers:{Cookie:pendingCookie,'Sec-Fetch-User':'?1'}});
   assert((await sameBrowser.text()).includes('name="automatic"'));
   assert.equal(emailVerifications,checksBeforeAuto,'a landing GET never consumes an email token');
   const auto=(hash,marker)=>fetch(verificationUrl,{method:'POST',headers:{Origin:origin,...(marker&&{Cookie:marker})},body:new URLSearchParams({type:'email',token_hash:hash,automatic:'1'}),redirect:'manual'});
-  const wrongBrowser=await auto(automaticHash);
-  assert.equal(wrongBrowser.headers.get('location'),'/login?error=callback');
-  assert.equal(emailVerifications,checksBeforeAuto);
+  const signedInElsewhere=await auto(automaticHash,cookie);
+  assert.equal(signedInElsewhere.headers.get('location'),'/login?error=callback');
+  assert.equal(emailVerifications,checksBeforeAuto,'automatic confirmation never replaces an existing session');
+  const signedOutBrowser=await auto(otherBrowserHash);
+  assert.equal(signedOutBrowser.headers.get('location'),'/');
+  assert(signedOutBrowser.headers.getSetCookie().some(value=>value.startsWith('sb-127-auth-token=')),'the link signs in directly in a signed-out browser');
   const wrongAccount=await auto(mismatchedHash,pendingCookie.replace(uuid,'22222222-2222-4222-8222-222222222222'));
   assert.equal(wrongAccount.headers.get('location'),'/login?error=callback');
   assert(!wrongAccount.headers.getSetCookie().some(value=>value.startsWith('sb-127-auth-token=')));
