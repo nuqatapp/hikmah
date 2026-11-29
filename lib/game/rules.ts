@@ -7,6 +7,8 @@ export type Snapshot=Content & {codes?:Record<string,number>;bank?:string[]};
 export const ROUND_SECONDS:Record<Kind,number>={mcq:45,letters:90,cryptogram:180};
 export const POINTS:Record<Kind,number>={mcq:10,letters:15,cryptogram:20};
 export function normalize(v:string){return v.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toUpperCase().trim();}
+// Display names are unique by this key: case, Arabic marks and alef forms, and spacing do not make a different name.
+export function nameKey(v:string){return normalize(v).replace(/\s+/g,' ');}
 export function reward(ms:number){const s=ms/1000;return 2+(s<=5?5:s<=10?3:s<=20?2:1);}
 export function shuffle<T>(arr:T[]):T[]{const a=[...arr];for(let i=a.length-1;i>0;i--){const r=new Uint32Array(1);crypto.getRandomValues(r);const j=r[0]%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
 export function snapshot(c:Content):Snapshot{

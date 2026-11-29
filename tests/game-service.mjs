@@ -9,7 +9,7 @@ const tmp=mkdtempSync(join(tmpdir(),'hikmah-test-'));
 const sql=new DatabaseSync(':memory:');
 for(const f of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync('drizzle/'+f,'utf8'));
 // The production Postgres schema adds a verified Auth identity mapping.
-sql.exec('ALTER TABLE profiles ADD COLUMN auth_user_id TEXT; CREATE UNIQUE INDEX profile_auth_user ON profiles(auth_user_id);');
+sql.exec('ALTER TABLE profiles ADD COLUMN auth_user_id TEXT; CREATE UNIQUE INDEX profile_auth_user ON profiles(auth_user_id); ALTER TABLE profiles ADD COLUMN name_key TEXT; CREATE UNIQUE INDEX profiles_name_key ON profiles(name_key);');
 class Statement{constructor(q,args=[]){this.q=q;this.args=args}bind(...args){return new Statement(this.q,args)}async first(){return sql.prepare(this.q).get(...this.args)||null}async all(){return {results:sql.prepare(this.q).all(...this.args)}}async run(){return {meta:sql.prepare(this.q).run(...this.args)}}}
 let serial=Promise.resolve();
 globalThis.__db={prepare:q=>new Statement(q),batch:ss=>{const result=serial.then(async()=>{sql.exec('BEGIN');try{const out=[];for(const s of ss)out.push(await s.run());sql.exec('COMMIT');return out}catch(e){sql.exec('ROLLBACK');throw e}});serial=result.catch(()=>{});return result}};
@@ -25,6 +25,13 @@ await s.ensureProfile(a);await s.ensureProfile(a);await s.ensureProfile(b);asser
 assert.equal(await s.isAdmin(a.id),false,'first signup must not become administrator');
 const mapped={id:'sb_11111111-1111-4111-8111-111111111111',authUserId:'11111111-1111-4111-8111-111111111111',name:'Mapped',signed:true};
 await s.ensureProfile(mapped);await s.ensureProfile(mapped);
+// Display names are unique: a second account with a held name gets the next free numbered variant.
+assert.equal(rules.nameKey(' أَحمد   علي '),rules.nameKey('احمد علي'));assert.equal(rules.nameKey('Alice'),rules.nameKey('aLICE'));
+const twins=[{id:'test-alice-2',name:'alice',signed:true},{id:'test-alice-3',name:'ALICE',signed:true},{id:'test-long',name:'L'.repeat(40),signed:true},{id:'test-long-2',name:'L'.repeat(40),signed:true}];
+for(const twin of twins)await s.ensureProfile(twin);
+assert.deepEqual(await Promise.all(twins.map(async twin=>(await s.profile(twin.id)).name)),['alice 2','ALICE 3','L'.repeat(40),'L'.repeat(38)+' 2']);
+assert.equal((await s.profile(twins[0].id)).balance,20);assert(!('name_key' in await s.profile(a.id)));
+assert.equal(await s.nameTaken('ALICE'),true);assert.equal(await s.nameTaken('Alice',a.id),false,'keeping your own name is allowed');assert.equal(await s.nameTaken('Someone new'),false);
 assert.equal((await s.profile(mapped.id)).auth_user_id,mapped.authUserId);
 assert.equal((await s.profile(mapped.id)).balance,20,'mapping cannot duplicate welcome credit');
 for(const c of JSON.parse(readFileSync('lib/game/seed.json','utf8'))){const snap=rules.snapshot(c),pub=rules.publicPuzzle(snap);assert(rules.checkAnswer(snap,solve(snap)),c.id);assert(!rules.checkAnswer(snap,c.kind==='mcq'?-1:c.kind==='letters'?'invalid':{}));assert(!('answer' in pub));if(c.kind==='cryptogram'){assert.equal(pub.prompt,'');assert(!JSON.stringify(pub).includes('cipherMap'));}if(c.kind==='letters')assert(pub.prompt.includes('_____'),c.id);}

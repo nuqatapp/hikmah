@@ -1,8 +1,10 @@
 import {one} from '../lib/game/service';
 
-export async function reserveRequest(op:'signup'|'create',client:string|null,proof?:string|null,now=Date.now()){
+// Hourly ceilings. 'email' counts confirmation and reset emails per visitor, 'address' per recipient (a keyed digest).
+const LIMITS={signup:3,create:12,email:5,address:3} as const;
+export async function reserveRequest(op:keyof typeof LIMITS,client:string|null,proof?:string|null,now=Date.now()){
   if(!client||!/^[a-f0-9]{64}$/.test(client))return Response.json({error:'Request verification unavailable.'},{status:503});
-  const size=3600, hour=Math.floor(now/(size*1000)),limit=op==='signup'?3:12;
+  const size=3600, hour=Math.floor(now/(size*1000)),limit=LIMITS[op];
   // The private settings table already has a unique key and the server-only grant.
   // Upsert under the unique key serializes reservations from separate server instances.
   const counter='guard:'+new Date(now).toISOString().slice(0,10)+':'+op+':'+hour+':'+client;

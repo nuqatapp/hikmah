@@ -30,31 +30,32 @@ var gameErrors = {
   round_early: ["The round has not started yet.", "\u0644\u0645 \u062A\u0628\u062F\u0623 \u0627\u0644\u062C\u0648\u0644\u0629 \u0628\u0639\u062F."],
   skip_unavailable: ["Skips are available in signed-in solo play.", "\u0627\u0644\u062A\u062E\u0637\u064A \u0645\u062A\u0627\u062D \u0641\u064A \u0627\u0644\u0644\u0639\u0628 \u0627\u0644\u0641\u0631\u062F\u064A \u0628\u0639\u062F \u062A\u0633\u062C\u064A\u0644 \u0627\u0644\u062F\u062E\u0648\u0644."],
   already_answered: ["You have already answered this round.", "\u0623\u062C\u0628\u062A \u0639\u0646 \u0647\u0630\u0647 \u0627\u0644\u062C\u0648\u0644\u0629 \u0628\u0627\u0644\u0641\u0639\u0644."],
-  skip_balance: ["You need 5 HR to skip.", "\u062A\u062D\u062A\u0627\u062C \u0625\u0644\u0649 \u0665 HR \u0644\u0644\u062A\u062E\u0637\u064A."],
+  skip_balance: ["You need 5 HR to skip.", "\u062A\u062D\u062A\u0627\u062C \u0625\u0644\u0649 5 HR \u0644\u0644\u062A\u062E\u0637\u064A."],
   guess_limit: ["No guesses left this round.", "\u0646\u0641\u062F\u062A \u0645\u062D\u0627\u0648\u0644\u0627\u062A\u0643 \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u062C\u0648\u0644\u0629."],
   unknown_request: ["Unknown request.", "\u0637\u0644\u0628 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641."],
   unknown_action: ["Unknown action.", "\u0625\u062C\u0631\u0627\u0621 \u063A\u064A\u0631 \u0645\u0639\u0631\u0648\u0641."],
   invalid_request: ["Invalid request.", "\u0627\u0644\u0637\u0644\u0628 \u063A\u064A\u0631 \u0635\u0627\u0644\u062D."],
   invalid_origin: ["Request origin is not allowed.", "\u0645\u0635\u062F\u0631 \u0627\u0644\u0637\u0644\u0628 \u063A\u064A\u0631 \u0645\u0633\u0645\u0648\u062D \u0628\u0647."],
   request_size: ["Request is too large.", "\u062D\u062C\u0645 \u0627\u0644\u0637\u0644\u0628 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u0633\u0645\u0648\u062D."],
-  name_length: ["Display name must be 2 to 40 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0628\u064A\u0646 \u062D\u0631\u0641\u064A\u0646 \u0648\u0664\u0660 \u062D\u0631\u0641\u064B\u0627."],
-  username_format: ["Username needs 3 to 24 letters, numbers or underscores.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0646 \u0663 \u0625\u0644\u0649 \u0662\u0664 \u062D\u0631\u0641\u064B\u0627 \u0644\u0627\u062A\u064A\u0646\u064A\u064B\u0627 \u0623\u0648 \u0631\u0642\u0645\u064B\u0627 \u0623\u0648 \u0634\u0631\u0637\u0629 \u0633\u0641\u0644\u064A\u0629."],
+  name_length: ["Display name must be 2 to 40 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0628\u064A\u0646 \u062D\u0631\u0641\u064A\u0646 \u064840 \u062D\u0631\u0641\u064B\u0627."],
+  username_format: ["Username needs 3 to 24 letters, numbers or underscores.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0646 3 \u0625\u0644\u0649 24 \u062D\u0631\u0641\u064B\u0627 \u0644\u0627\u062A\u064A\u0646\u064A\u064B\u0627 \u0623\u0648 \u0631\u0642\u0645\u064B\u0627 \u0623\u0648 \u0634\u0631\u0637\u0629 \u0633\u0641\u0644\u064A\u0629."],
+  name_taken: ["Display name already used.", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u062E\u062A\u0631 \u0627\u0633\u0645\u064B\u0627 \u0622\u062E\u0631."],
   username_taken: ["Username already used.", "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644."],
-  report_length: ["Describe the issue in 5 to 1,000 characters.", "\u0635\u0641 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0641\u064A \u0665 \u0625\u0644\u0649 \u0661\u0660\u0660\u0660 \u062D\u0631\u0641."],
+  report_length: ["Describe the issue in 5 to 1,000 characters.", "\u0635\u0641 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0641\u064A 5 \u0625\u0644\u0649 1000 \u062D\u0631\u0641."],
   puzzle_missing: ["Puzzle not found.", "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0644\u063A\u0632."],
   report_duplicate: ["This report was already sent.", "\u0633\u0628\u0642 \u0625\u0631\u0633\u0627\u0644 \u0647\u0630\u0627 \u0627\u0644\u0628\u0644\u0627\u063A."],
-  prompt_length: ["Puzzle text must be 3 to 600 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0646\u0635 \u0627\u0644\u0644\u063A\u0632 \u0628\u064A\u0646 \u0663 \u0648\u0666\u0660\u0660 \u062D\u0631\u0641."],
+  prompt_length: ["Puzzle text must be 3 to 600 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0646\u0635 \u0627\u0644\u0644\u063A\u0632 \u0628\u064A\u0646 3 \u0648600 \u062D\u0631\u0641."],
   invalid_choices: ["Enter valid answer choices.", "\u0623\u062F\u062E\u0644 \u062E\u064A\u0627\u0631\u0627\u062A \u0635\u0627\u0644\u062D\u0629 \u0644\u0644\u0625\u062C\u0627\u0628\u0629."],
   choice_count: ["Enter 2 to 4 choices and a valid correct-answer number.", "\u0623\u062F\u062E\u0644 \u0645\u0646 \u062E\u064A\u0627\u0631\u064A\u0646 \u0625\u0644\u0649 \u0623\u0631\u0628\u0639\u0629 \u0648\u062D\u062F\u062F \u0631\u0642\u0645 \u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u0627\u0644\u0635\u062D\u064A\u062D\u0629."],
   missing_word: ["The missing answer must be one word present in the proverb.", "\u064A\u062C\u0628 \u0623\u0646 \u062A\u0643\u0648\u0646 \u0627\u0644\u0625\u062C\u0627\u0628\u0629 \u0643\u0644\u0645\u0629 \u0648\u0627\u062D\u062F\u0629 \u0645\u0648\u062C\u0648\u062F\u0629 \u0641\u064A \u0627\u0644\u0645\u062B\u0644."],
-  invalid_clues: ["Add 1 to 12 valid word clues.", "\u0623\u0636\u0641 \u0645\u0646 \u062A\u0644\u0645\u064A\u062D \u0648\u0627\u062D\u062F \u0625\u0644\u0649 \u0661\u0662 \u062A\u0644\u0645\u064A\u062D\u064B\u0627 \u0635\u0627\u0644\u062D\u064B\u0627."],
+  invalid_clues: ["Add 1 to 12 valid word clues.", "\u0623\u0636\u0641 \u0645\u0646 \u062A\u0644\u0645\u064A\u062D \u0648\u0627\u062D\u062F \u0625\u0644\u0649 12 \u062A\u0644\u0645\u064A\u062D\u064B\u0627 \u0635\u0627\u0644\u062D\u064B\u0627."],
   self_suspend: ["You cannot suspend your own account.", "\u0644\u0627 \u064A\u0645\u0643\u0646\u0643 \u0625\u064A\u0642\u0627\u0641 \u062D\u0633\u0627\u0628\u0643."],
   report_status: ["Invalid report status.", "\u062D\u0627\u0644\u0629 \u0627\u0644\u0628\u0644\u0627\u063A \u063A\u064A\u0631 \u0635\u0627\u0644\u062D\u0629."],
   verified_required: ["Sign in with a verified account to continue.", "\u0633\u062C\u0651\u0644 \u0627\u0644\u062F\u062E\u0648\u0644 \u0628\u062D\u0633\u0627\u0628 \u0645\u0624\u0643\u062F \u0644\u0644\u0645\u062A\u0627\u0628\u0639\u0629."],
   consent_required: ["Review the account terms and guardian choices before playing with an account.", "\u0631\u0627\u062C\u0639 \u0634\u0631\u0648\u0637 \u0627\u0644\u062D\u0633\u0627\u0628 \u0648\u062E\u064A\u0627\u0631\u0627\u062A \u0648\u0644\u064A \u0627\u0644\u0623\u0645\u0631 \u0642\u0628\u0644 \u0627\u0644\u0644\u0639\u0628 \u0628\u062D\u0633\u0627\u0628."],
   delete_confirmation: ["Type DELETE to confirm.", "\u0627\u0643\u062A\u0628 DELETE \u0644\u0644\u062A\u0623\u0643\u064A\u062F."],
-  image_size: ["Maximum image size is 5 MB.", "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u062D\u062C\u0645 \u0627\u0644\u0635\u0648\u0631\u0629 \u0665 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
-  image_choice: ["Choose an image up to 5 MB.", "\u0627\u062E\u062A\u0631 \u0635\u0648\u0631\u0629 \u0628\u062D\u062C\u0645 \u0644\u0627 \u064A\u062A\u062C\u0627\u0648\u0632 \u0665 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
+  image_size: ["Maximum image size is 5 MB.", "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u062D\u062C\u0645 \u0627\u0644\u0635\u0648\u0631\u0629 5 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
+  image_choice: ["Choose an image up to 5 MB.", "\u0627\u062E\u062A\u0631 \u0635\u0648\u0631\u0629 \u0628\u062D\u062C\u0645 \u0644\u0627 \u064A\u062A\u062C\u0627\u0648\u0632 5 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
   image_format: ["Use a PNG, JPEG or WebP image.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0635\u0648\u0631\u0629 \u0628\u0635\u064A\u063A\u0629 PNG \u0623\u0648 JPEG \u0623\u0648 WebP."],
   over_request_rate_limit: ["Too many requests. Try again later.", "\u0637\u0644\u0628\u0627\u062A \u0643\u062B\u064A\u0631\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u064B\u0627."]
 };
@@ -1533,6 +1534,9 @@ var ROUND_SECONDS = { mcq: 45, letters: 90, cryptogram: 180 };
 function normalize(v) {
   return v.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").toUpperCase().trim();
 }
+function nameKey(v) {
+  return normalize(v).replace(/\s+/g, " ");
+}
 function reward(ms) {
   const s = ms / 1e3;
   return 2 + (s <= 5 ? 5 : s <= 10 ? 3 : s <= 20 ? 2 : 1);
@@ -1620,6 +1624,16 @@ async function init() {
   for (let i = 0; i < c.length; i += 25) await batch(c.slice(i, i + 25).map((x) => ["INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation) VALUES(?,?,?,?,?,?,?,?)", [x.id, x.kind, x.locale, x.prompt, x.answer, JSON.stringify(x.choices), JSON.stringify(x.clues), x.explanation]]));
   await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");
 }
+async function nameTaken(name, except = "") {
+  return !!await one("SELECT id FROM profiles WHERE name_key=? AND id!=?", nameKey(name), except);
+}
+async function freeName(base) {
+  for (let n = 1; n <= 50; n++) {
+    const name = n === 1 ? base : base.slice(0, 39 - String(n).length) + " " + n;
+    if (!await nameTaken(name)) return name;
+  }
+  return base.slice(0, 31) + " " + uid().slice(0, 8);
+}
 async function ensureProfile(u) {
   if (!u.signed) return null;
   const existing = await profile(u.id);
@@ -1630,9 +1644,10 @@ async function ensureProfile(u) {
     }
     return existing;
   }
+  const name = await freeName(u.name);
   await batch([
-    ["INSERT OR IGNORE INTO profiles(id,name,created_at) VALUES(?,?,?)", [u.id, u.name, now()]],
-    ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) VALUES(?,?,20,'Welcome',?)", ["welcome:" + u.id, u.id, now()]]
+    ["INSERT OR IGNORE INTO profiles(id,name,name_key,created_at) VALUES(?,?,?,?)", [u.id, name, nameKey(name), now()]],
+    ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) SELECT ?,?,20,'Welcome',? WHERE EXISTS(SELECT 1 FROM profiles WHERE id=?)", ["welcome:" + u.id, u.id, now(), u.id]]
   ]);
   if (u.authUserId) await run("UPDATE profiles SET auth_user_id=? WHERE id=? AND auth_user_id IS NULL", u.authUserId, u.id);
   return profile(u.id);
@@ -1644,7 +1659,7 @@ async function isAdmin(id) {
 async function profile(id) {
   const p = await one("SELECT p.*,(SELECT COALESCE(SUM(w.amount),0) FROM wallet w WHERE w.user=p.id) AS balance,EXISTS(SELECT 1 FROM site_settings s WHERE s.key='admin_user' AND s.value=p.id) AS is_admin FROM profiles p WHERE p.id=?", id);
   if (!p) return null;
-  const { is_admin, ...fields } = p;
+  const { is_admin, name_key: _key, ...fields } = p;
   return { ...fields, isAdmin: !!is_admin };
 }
 async function requireAccount() {
@@ -1791,9 +1806,10 @@ async function dashboard(u) {
 }
 
 // backend/request-guard.ts
+var LIMITS = { signup: 3, create: 12, email: 5, address: 3 };
 async function reserveRequest(op, client, proof, now2 = Date.now()) {
   if (!client || !/^[a-f0-9]{64}$/.test(client)) return Response.json({ error: "Request verification unavailable." }, { status: 503 });
-  const size = 3600, hour = Math.floor(now2 / (size * 1e3)), limit = op === "signup" ? 3 : 12;
+  const size = 3600, hour = Math.floor(now2 / (size * 1e3)), limit = LIMITS[op];
   const counter = "guard:" + new Date(now2).toISOString().slice(0, 10) + ":" + op + ":" + hour + ":" + client;
   const row = await one(`INSERT INTO site_settings(key,value) VALUES(?,'1')
     ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(site_settings.value AS INTEGER)+1 AS TEXT)
@@ -1967,7 +1983,7 @@ async function GET(req) {
     }
     if (action === "leaderboard") {
       const week = q.get("period") !== "all";
-      return json({ rows: await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0) });
+      return json({ rows: await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? AND p.auth_user_id IS NOT NULL AND p.banned=0 GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0) });
     }
     if (action === "profile") {
       const a = await requireAccount();
@@ -2023,7 +2039,8 @@ async function POST(req) {
         if (name.length < 2 || name.length > 40) throw new GameError("Display name must be 2 to 40 characters.");
         if (username && !/^[a-z0-9_]{3,24}$/.test(username)) throw new GameError("Username needs 3 to 24 letters, numbers or underscores.");
         if (username && await one("SELECT id FROM profiles WHERE username=? AND id!=?", username, a.id)) throw new GameError("Username already used.");
-        await run("UPDATE profiles SET name=?,username=?,country='',city='',age_group='',locale=? WHERE id=?", name, username || null, b.locale === "ar" ? "ar" : "en", a.id);
+        if (await nameTaken(name, a.id)) throw new GameError("Display name already used.");
+        await run("UPDATE profiles SET name=?,name_key=?,username=?,country='',city='',age_group='',locale=? WHERE id=?", name, nameKey(name), username || null, b.locale === "ar" ? "ar" : "en", a.id);
         return json({ profile: await profile(a.id) });
       }
       case "report": {
@@ -2259,7 +2276,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-multigame";
+var BACKEND_VERSION = "2026-11-29-names";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2368,9 +2385,10 @@ async function route(request, meta) {
     }
     if (resource === "maintenance" && method === "POST") return Response.json(await runPrivacyMaintenance(sql));
     if (resource === "signup-guard" && method === "POST") {
-      const { email } = await request.json();
+      const { email, name } = await request.json();
       if (typeof email !== "string" || email.length > 254) return Response.json({ error: "Invalid email." }, { status: 400 });
       return withDatabase(sql, async () => {
+        if (typeof name === "string" && name.trim() && await nameTaken(name.trim())) return Response.json({ code: "name_taken", error: "Display name already used." }, { status: 409 });
         const blocked = await reserveRequest("signup", request.headers.get("x-hikmah-client"), request.headers.get("x-hikmah-proof"));
         if (blocked) return blocked;
         const ticket = crypto.randomUUID();
@@ -2378,6 +2396,10 @@ async function route(request, meta) {
         await run("INSERT INTO site_settings(key,value) VALUES(?,?)", "admit:" + digest, String(Date.now() + 3e5));
         return Response.json({ ticket });
       });
+    }
+    if (resource === "email-guard" && method === "POST") {
+      const { address } = await request.json();
+      return withDatabase(sql, async () => await reserveRequest("email", request.headers.get("x-hikmah-client")) || await reserveRequest("address", typeof address === "string" ? address : null) || Response.json({ ok: true }));
     }
     if (resource === "signup-consent" && method === "POST") {
       const body2 = await request.text();

@@ -1,6 +1,7 @@
 import type {Metadata} from 'next';
 import {EmailConfirmation} from '@/components/hikmah/email-confirmation';
 import {cookies,headers} from 'next/headers';
+import {getCurrentUser} from '@/lib/auth';
 import {signupBrowserCookie,validEmailTokenHash} from '@/lib/supabase/email-token';
 
 export const dynamic = 'force-dynamic';
@@ -12,8 +13,11 @@ export default async function ConfirmEmail({searchParams}:{searchParams:Promise<
   const params=await searchParams;
   const token=validEmailTokenHash(params.token_hash)?params.token_hash:'';
   const type=params.type==='email'||params.type==='recovery'?params.type:'';
-  // Automatic submission needs both a user-activated browser navigation
-  // and the HttpOnly marker issued by a signup in this browser.
-  const automatic=type==='email'&&(await headers()).get('sec-fetch-user')==='?1'&&(await cookies()).has(signupBrowserCookie);
+  // Sign in straight from the email link when a person opened it: an email
+  // scanner's fetch carries no user gesture and never runs the page script.
+  // It must not replace another account's session, so it needs either the
+  // HttpOnly marker of a signup in this browser or a browser with nobody signed in.
+  const automatic=type==='email'&&!!token&&(await headers()).get('sec-fetch-user')==='?1'
+    &&((await cookies()).has(signupBrowserCookie)||!(await getCurrentUser()));
   return <EmailConfirmation token={token} type={type} automatic={automatic}/>;
 }

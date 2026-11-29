@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState, type FormEvent} from 'react';
+import {useEffect,useRef,useState, type FormEvent, type MouseEvent} from 'react';
 import {BrandLogo} from './brand-logo';
 import {SignupCaptcha} from './signup-captcha';
 import Link from 'next/link';
@@ -19,7 +19,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='reset_sent')return t('If an account exists, a password reset link has been sent.','إذا كان الحساب موجودًا، فستصلك رسالة لإعادة تعيين كلمة المرور.');
  if(code==='signup_consent')return t('Accept the account terms and provide the required consent.','وافق على شروط الحساب وقدّم الموافقة المطلوبة.');
  if(code==='captcha')return t('Complete verification again.','أكمل التحقق مجددًا.');
- if(code==='signup_fields')return t('Enter a nickname, email and password of at least 8 characters.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور من ٨ أحرف على الأقل.');
+ if(code==='name_taken')return t('That nickname is already taken. Choose another.','هذا الاسم المستعار مستخدم بالفعل. اختر اسمًا آخر.');
+ if(code==='signup_fields')return t('Enter a nickname, email and password of at least 8 characters.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور من 8 أحرف على الأقل.');
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;
 }
@@ -43,10 +44,8 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     if(busy||resendUntil)return;
     setBusy(true);setResendStatus(null);
     try{
-      const callback=new URL('/auth/callback',location.origin);
-      callback.searchParams.set('next',safeNext(next));
-      const {error}=await browserAuth().auth.resend({type:'signup',email:signupEmail,options:{emailRedirectTo:callback.toString()}});
-      if(error)throw error;
+      const response=await fetch('/auth/email-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'resend',email:signupEmail,next})});
+      if(!response.ok)throw new Error('resend');
       setResendStatus('sent');
     }catch{setResendStatus('failed')}
     finally{setResendUntil(Date.now()+60_000);setBusy(false)}
@@ -76,15 +75,14 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         return;
       }
       const client = browserAuth();
-      const callback = window.location.origin + '/auth/callback';
       if (mode === 'signin') {
         const {error} = await client.auth.signInWithPassword({email, password});
         if (error) throw new Error(t('Sign-in failed. Check your email, password and email confirmation.', 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.'));
         window.location.assign(safeNext(next)); return;
       }
       if (mode === 'forgot') {
-        const {error} = await client.auth.resetPasswordForEmail(email, {redirectTo: callback + '?next=/reset-password'});
-        if (error) throw error;
+        const response = await fetch('/auth/email-link', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'reset', email})});
+        if (!response.ok) throw Object.assign(new Error(t('Please try again.', 'حاول مرة أخرى.')), {code: (await response.json().catch(() => ({}))).code});
         setMessage(t('If an account exists, a password reset link has been sent.', 'إذا كان الحساب موجودًا، فستصلك رسالة لإعادة تعيين كلمة المرور.'));
         setMessageCode('reset_sent');
       } else {
@@ -99,6 +97,20 @@ export function AuthForm({configured, google, next, reset = false, callbackError
       setMessageCode(typeof code==='string'?code:error instanceof TypeError?'network':'');
       setMessage(error instanceof Error ? error.message : t('Please try again.', 'حاول مرة أخرى.'));
     } finally { if(mode==='signup')setCaptchaAttempt(n=>n+1);setBusy(false); }
+  }
+  // Browsers word their validation bubbles in the browser's language, not the page's. Supply our own text.
+  // Messages are cleared on every submit click, so a corrected field is never blocked by an old message.
+  function clearValidity(event: MouseEvent<HTMLButtonElement>) {
+    for (const field of Array.from(event.currentTarget.form?.elements || [])) (field as HTMLInputElement).setCustomValidity?.('');
+  }
+  function explainInvalid(event: FormEvent<HTMLFormElement>) {
+    const field = event.target as unknown as HTMLInputElement, state = field.validity;
+    if (!state || typeof field.setCustomValidity !== 'function') return;
+    field.setCustomValidity(
+      state.valueMissing ? (field.type === 'checkbox' ? t('Tick this box to continue.', 'ضع علامة في هذا المربع للمتابعة.') : t('Fill in this field.', 'املأ هذا الحقل.'))
+      : state.typeMismatch ? t('Enter a valid email address.', 'أدخل بريدًا إلكترونيًا صحيحًا.')
+      : state.tooShort ? t('Too short. Minimum characters: ' + field.minLength + '.', 'قصير جدًا. الحد الأدنى لعدد الأحرف: ' + field.minLength + '.')
+      : '');
   }
   async function withGoogle() {
     setBusy(true); setMessage(''); setMessageCode(''); setFailed(false);
@@ -127,16 +139,16 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     <p className="muted">{t('Save your progress and play with friends.', 'احفظ تقدمك والعب مع أصدقائك.')}</p>
     {!configured ? <p role="status">{t('Sign-in is being configured. Solo play is available as a guest.', 'جارٍ إعداد تسجيل الدخول. يمكنك اللعب الفردي كضيف.')}</p> : <>
       {google && (mode === 'signin' || mode === 'signup') && <button type="button" className="btn outline" disabled={busy} onClick={withGoogle}>{t('Continue with Google', 'المتابعة باستخدام جوجل')}</button>}
-      <form onSubmit={submit} className="stack">
+      <form onSubmit={submit} onInvalidCapture={explainInvalid} className="stack">
         <p className="muted">{t('We use this information to operate your account. ','نستخدم هذه المعلومات لتشغيل حسابك. ')}<Link href="/privacy" target="_blank">{t('Privacy details','تفاصيل الخصوصية')}</Link></p>
         {mode === 'signup' && <p>{t('All ages can play. If the player cannot legally consent, their legal guardian must create and manage the account using the guardian’s email. Choose a nickname, not a child’s real name.','يمكن لجميع الأعمار اللعب. إذا لم يملك اللاعب أهلية الموافقة، فعلى وليه النظامي إنشاء الحساب وإدارته ببريد الولي. اختر اسمًا مستعارًا وليس اسم الطفل الحقيقي.')}</p>}
         {mode === 'signup' && <label className="field">{t('Nickname', 'الاسم المستعار')}<input name="name" autoComplete="nickname" required minLength={2} maxLength={40}/></label>}
         {mode !== 'reset' && <label className="field">{t('Email', 'البريد الإلكتروني')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254}/></label>}
-        {mode !== 'forgot' && <label className="field">{t('Password', 'كلمة المرور')}<input name="password" type="password" dir="ltr" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? 1 : 8} maxLength={128}/>{mode !== 'signin' && <span className="muted">{t('At least 8 characters.', '٨ أحرف على الأقل.')}</span>}</label>}
+        {mode !== 'forgot' && <label className="field">{t('Password', 'كلمة المرور')}<input name="password" type="password" dir="ltr" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? 1 : 8} maxLength={128}/>{mode !== 'signin' && <span className="muted">{t('At least 8 characters.', '8 أحرف على الأقل.')}</span>}</label>}
         {mode === 'reset' && <label className="field">{t('Confirm password', 'تأكيد كلمة المرور')}<input name="confirm" type="password" autoComplete="new-password" dir="ltr" required minLength={8} maxLength={128}/></label>}
         {mode==='signup'&&<><AccountConsentFields t={t}/><SignupCaptcha key={captchaAttempt} arabic={arabic}/></>}
         {message && <p role={failed ? 'alert' : 'status'} className={'notice' + (failed ? ' error' : '')}>{authMessage(messageCode,message,t)}</p>}
-        <button className="btn" disabled={busy}>{busy ? t('Please wait...', 'يرجى الانتظار...') : mode === 'signup' ? t('Create account', 'إنشاء حساب') : mode === 'forgot' ? t('Send reset link', 'إرسال رابط الاستعادة') : mode === 'reset' ? t('Save password', 'حفظ كلمة المرور') : t('Sign in', 'تسجيل الدخول')}</button>
+        <button className="btn" disabled={busy} onClick={clearValidity}>{busy ? t('Please wait...', 'يرجى الانتظار...') : mode === 'signup' ? t('Create account', 'إنشاء حساب') : mode === 'forgot' ? t('Send reset link', 'إرسال رابط الاستعادة') : mode === 'reset' ? t('Save password', 'حفظ كلمة المرور') : t('Sign in', 'تسجيل الدخول')}</button>
       </form>
       {mode === 'signin' && <><button type="button" className="back-link" disabled={busy} onClick={() => change('forgot')}>{t('Forgot password?', 'نسيت كلمة المرور؟')}</button><button type="button" className="back-link" disabled={busy} onClick={() => change('signup')}>{t('Create an account', 'إنشاء حساب جديد')}</button></>}
       {(mode === 'signup' || mode === 'forgot') && <button type="button" className="back-link" disabled={busy} onClick={() => change('signin')}>{t('Back to sign in', 'العودة إلى تسجيل الدخول')}</button>}

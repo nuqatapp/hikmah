@@ -97,6 +97,33 @@ try{
   const answer=await request(player,'answer',{id,roundId:round.id,answer:Number(snapshot.answer)});
   assert.equal(answer.status,200);
   assert.equal((await answer.json()).reward,7);
+
+  // Display names are unique across accounts, whatever the letter case.
+  const rename=(actor,name)=>request(actor,'profile',{name,locale:'en'});
+  const taken=await rename(player,'ci ADMIN');
+  assert.equal(taken.status,400);assert.equal((await taken.json()).code,'name_taken');
+  assert.equal((await rename(player,'CI player')).status,200,'saving your own name is allowed');
+  assert.equal((await rename(player,'Renamed player')).status,200);
+  assert.equal((await rename(admin,'CI player')).status,200,'a released name can be taken');
+  assert.equal((await rename(admin,'CI admin')).status,200);assert.equal((await rename(player,'CI player')).status,200);
+  const guardName=name=>handleBackend(new Request('https://backend.invalid/?resource=signup-guard&method=POST',{method:'POST',
+    headers:{'x-hikmah-server-token':token,'x-hikmah-client':'6'.repeat(64),'x-hikmah-proof':'6'.repeat(64),'content-type':'application/json'},body:JSON.stringify({email:'new@example.invalid',name})}));
+  const takenSignup=await guardName(' ci player ');
+  assert.equal(takenSignup.status,409);assert.equal((await takenSignup.json()).code,'name_taken');
+  assert.equal((await guardName('Fresh nickname')).status,200);
+  await assert.rejects(sql`UPDATE hikmah.profiles SET name_key=(SELECT name_key FROM hikmah.profiles WHERE id=${admin.id}) WHERE id=${player.id}`,/profiles_name_key/,'the database itself refuses a duplicate');
+
+  // The public leaderboard lists verified, unsuspended accounts only.
+  const board=async period=>(await (await request(guest,'leaderboard',null,{period})).json()).rows;
+  await sql`INSERT INTO hikmah.profiles(id,name,created_at) VALUES ('multiplayer-test-ci-a','Integration ci-a',${Date.now()})`;
+  await sql`INSERT INTO hikmah.attempts(id,round,"user",correct,answer,elapsed,created_at) VALUES ('ci-legacy-attempt',${round.id},'multiplayer-test-ci-a',1,'0',1000,${Date.now()})`;
+  for(const period of ['week','all'])assert.deepEqual((await board(period)).map(row=>[row.id,row.solved,row.points]),[[player.id,1,10]],'unverified profiles stay off the '+period+' board');
+  assert.equal((await request(admin,'ban',{id:player.id,banned:true})).status,200);
+  assert.deepEqual(await board('all'),[],'suspended accounts stay off the board');
+  assert.equal((await request(admin,'ban',{id:player.id,banned:false})).status,200);
+  assert.equal((await board('all')).length,1);
+  await sql`DELETE FROM hikmah.attempts WHERE id='ci-legacy-attempt'`;
+  await sql`DELETE FROM hikmah.profiles WHERE id='multiplayer-test-ci-a'`;
   const created=await request(player,'create',{kind:'mcq',locale:'ar',mode:'multi'});
   assert.equal(created.status,200);
   const match=await created.json();

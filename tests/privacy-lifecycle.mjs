@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 const dir=mkdtempSync(join(tmpdir(),'hikmah-privacy-')),db=new DatabaseSync(':memory:');
 db.exec('PRAGMA foreign_keys=ON');
 for(const file of readdirSync('drizzle').filter(x=>x.endsWith('.sql')).sort())db.exec(readFileSync('drizzle/'+file,'utf8'));
-db.exec('ALTER TABLE profiles ADD COLUMN auth_user_id TEXT; CREATE TABLE auth_users(id TEXT PRIMARY KEY)');
+db.exec('ALTER TABLE profiles ADD COLUMN auth_user_id TEXT; CREATE TABLE auth_users(id TEXT PRIMARY KEY); ALTER TABLE profiles ADD COLUMN name_key TEXT; CREATE UNIQUE INDEX profiles_name_key ON profiles(name_key)');
 const migration=readFileSync('supabase/migrations/20261113084133_privacy_account_lifecycle.sql','utf8');
 db.exec(migration.replace(/hikmah\./g,'').replace(/auth\.users/g,'auth_users').split('\n').filter(line=>!/^\s*(ALTER TABLE|REVOKE|GRANT|CREATE POLICY)/.test(line)).join('\n'));
 class Statement{
@@ -97,6 +97,11 @@ try{
  for(let i=1;i<=3;i++)assert.equal(await s.reserveRequest('signup',client,String(i).repeat(64)),null);
  assert.equal((await s.reserveRequest('signup',client,'4'.repeat(64))).status,429);
  assert.equal((await s.reserveRequest('signup','b'.repeat(64),'1'.repeat(64))).status,400,'proof cannot be reused from another IP');
+ for(let i=0;i<5;i++)assert.equal(await s.reserveRequest('email',client),null);
+ assert.equal((await s.reserveRequest('email',client)).status,429,'a visitor can request five account emails an hour');
+ for(let i=0;i<3;i++)assert.equal(await s.reserveRequest('address','c'.repeat(64)),null);
+ assert.equal((await s.reserveRequest('address','c'.repeat(64))).status,429,'one address receives at most three account emails an hour');
+ assert.equal(await s.reserveRequest('address','d'.repeat(64)),null,'limits are per address');
  const maintenance=await s.runPrivacyMaintenance({});assert.equal(maintenance.storageJobsCompleted,1);
  assert.equal(await s.one('SELECT id FROM rooms WHERE id=?',oldGuest.id),null,'expired guest game is purged');
  assert(await s.one('SELECT id FROM rooms WHERE id=?',legacy.id),'signed-in game is preserved');

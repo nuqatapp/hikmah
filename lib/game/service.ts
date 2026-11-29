@@ -3,7 +3,7 @@ import {database} from '@/db/raw';
 import {identity} from './actor';
 export {identity} from './actor';
 import seeds from './seed.json';
-import {snapshot,publicPuzzle,checkAnswer,solution,reward,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
+import {snapshot,publicPuzzle,checkAnswer,solution,reward,nameKey,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
 export class GameError extends Error{code:string;constructor(message:string,public status=400){super(message);this.code=gameErrorCode(message)}}
 const now=()=>Date.now();const uid=()=>crypto.randomUUID();
 export async function one(sql:string,...args:any[]){return database().prepare(sql).bind(...args).first<any>();}
@@ -11,21 +11,28 @@ export async function many(sql:string,...args:any[]){return (await database().pr
 export async function run(sql:string,...args:any[]){return database().prepare(sql).bind(...args).run();}
 export async function batch(stmts:[string,any[]][]){return database().batch(stmts.map(([q,a])=>database().prepare(q).bind(...a)));}
 export async function init(){if(await one("SELECT value FROM site_settings WHERE key='seed_v1'"))return;const c=seeds as Content[];for(let i=0;i<c.length;i+=25)await batch(c.slice(i,i+25).map(x=>['INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation) VALUES(?,?,?,?,?,?,?,?)',[x.id,x.kind,x.locale,x.prompt,x.answer,JSON.stringify(x.choices),JSON.stringify(x.clues),x.explanation]]));await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");}
+export async function nameTaken(name:string,except=''){return !!await one('SELECT id FROM profiles WHERE name_key=? AND id!=?',nameKey(name),except);}
+// A new account whose name is already held (a common Google name, or a signup race) gets the next free numbered variant.
+async function freeName(base:string){
+ for(let n=1;n<=50;n++){const name=n===1?base:base.slice(0,39-String(n).length)+' '+n;if(!await nameTaken(name))return name;}
+ return base.slice(0,31)+' '+uid().slice(0,8);
+}
 export async function ensureProfile(u:Awaited<ReturnType<typeof identity>>){if(!u.signed)return null;
  const existing=await profile(u.id);
  if(existing){
   if(u.authUserId&&!existing.auth_user_id){await run('UPDATE profiles SET auth_user_id=? WHERE id=? AND auth_user_id IS NULL',u.authUserId,u.id);existing.auth_user_id=u.authUserId;}
   return existing;
  }
+ const name=await freeName(u.name);
  await batch([
- ["INSERT OR IGNORE INTO profiles(id,name,created_at) VALUES(?,?,?)",[u.id,u.name,now()]],
- ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) VALUES(?,?,20,'Welcome',?)",['welcome:'+u.id,u.id,now()]],
+ ["INSERT OR IGNORE INTO profiles(id,name,name_key,created_at) VALUES(?,?,?,?)",[u.id,name,nameKey(name),now()]],
+ ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) SELECT ?,?,20,'Welcome',? WHERE EXISTS(SELECT 1 FROM profiles WHERE id=?)",['welcome:'+u.id,u.id,now(),u.id]],
  ]);
  if(u.authUserId)await run('UPDATE profiles SET auth_user_id=? WHERE id=? AND auth_user_id IS NULL',u.authUserId,u.id);
  return profile(u.id);
 }
 export async function isAdmin(id:string){const a=await one("SELECT value FROM site_settings WHERE key='admin_user'");return a?.value===id;}
-export async function profile(id:string){const p=await one("SELECT p.*,(SELECT COALESCE(SUM(w.amount),0) FROM wallet w WHERE w.user=p.id) AS balance,EXISTS(SELECT 1 FROM site_settings s WHERE s.key='admin_user' AND s.value=p.id) AS is_admin FROM profiles p WHERE p.id=?",id);if(!p)return null;const {is_admin,...fields}=p;return {...fields,isAdmin:!!is_admin};}
+export async function profile(id:string){const p=await one("SELECT p.*,(SELECT COALESCE(SUM(w.amount),0) FROM wallet w WHERE w.user=p.id) AS balance,EXISTS(SELECT 1 FROM site_settings s WHERE s.key='admin_user' AND s.value=p.id) AS is_admin FROM profiles p WHERE p.id=?",id);if(!p)return null;const {is_admin,name_key:_key,...fields}=p;return {...fields,isAdmin:!!is_admin};}
 export async function requireAccount(){const u=await identity();if(!u.signed)throw new GameError('Sign in to continue.',401);const p=await ensureProfile(u);if(p?.banned)throw new GameError('This account is suspended.',403);return u;}
 export async function requireAdmin(){const u=await requireAccount();if(!await isAdmin(u.id))throw new GameError('Administrator access required.',403);return u;}
 function contentRow(r:any):Content{return {...r,choices:JSON.parse(r.choices),clues:JSON.parse(r.clues)};}

@@ -51,6 +51,7 @@ try {
   const nonce=policy.match(/'nonce-([^']+)'/)[1];
   assert.match(await home.text(),new RegExp('nonce="'+nonce+'"'));
   assert.equal(home.headers.get('x-frame-options'),'DENY');
+  assert.equal(home.headers.get('permissions-policy'),'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
   assert.equal(home.headers.get('referrer-policy'),'strict-origin-when-cross-origin');
   const missing=await fetch(origin+'/qa-missing-page?lang=ar');
   assert.equal(missing.status,404);
