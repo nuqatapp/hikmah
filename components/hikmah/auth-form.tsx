@@ -19,6 +19,7 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='reset_sent')return t('If an account exists, a password reset link has been sent.','إذا كان الحساب موجودًا، فستصلك رسالة لإعادة تعيين كلمة المرور.');
  if(code==='signup_consent')return t('Accept the account terms and provide the required consent.','وافق على شروط الحساب وقدّم الموافقة المطلوبة.');
  if(code==='captcha')return t('Complete verification again.','أكمل التحقق مجددًا.');
+ if(code==='name_taken')return t('That nickname is already taken. Choose another.','هذا الاسم المستعار مستخدم بالفعل. اختر اسمًا آخر.');
  if(code==='signup_fields')return t('Enter a nickname, email and password of at least 8 characters.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور من 8 أحرف على الأقل.');
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;

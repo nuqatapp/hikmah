@@ -31,7 +31,7 @@ export async function POST(request:Request) {
     return reply({code:'signup_fields',error:'Enter a nickname, email and password of at least 8 characters.'},400);
   const proof=await verifySignupChallenge(input.altcha);
   if(!proof)return reply({code:'captcha',error:'Complete verification again.'},400);
-  const guard=await proxyBackend(new Request(request.url,{method:'POST',headers:{'x-nf-client-connection-ip':request.headers.get('x-nf-client-connection-ip')||'','content-type':'application/json'},body:JSON.stringify({email:email.trim()})}),'signup-guard',proof);
+  const guard=await proxyBackend(new Request(request.url,{method:'POST',headers:{'x-nf-client-connection-ip':request.headers.get('x-nf-client-connection-ip')||'','content-type':'application/json'},body:JSON.stringify({email:email.trim(),name:name.trim()})}),'signup-guard',proof);
   if(!guard.ok)return guard;
   const {ticket}=await guard.json();
   if(typeof ticket!=='string'||ticket.length!==36)return reply({code:'network',error:'Signup verification unavailable.'},503);

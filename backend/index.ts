@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {run} from '../lib/game/service';
+import {run,nameTaken} from '../lib/game/service';
 import {reserveRequest} from './request-guard';
 import {env} from 'node:process';
 import {createConnection, withDatabase} from '../db/raw';
@@ -59,9 +59,11 @@ async function route(request: Request, meta: RequestMeta): Promise<Response> {
     }
     if(resource==='maintenance'&&method==='POST')return Response.json(await runPrivacyMaintenance(sql));
     if(resource==='signup-guard'&&method==='POST'){
-      const {email}=await request.json();
+      const {email,name}=await request.json();
       if(typeof email!=='string'||email.length>254)return Response.json({error:'Invalid email.'},{status:400});
       return withDatabase(sql,async()=>{
+        // Checked before the hourly signup slot is used, so choosing another nickname costs nothing.
+        if(typeof name==='string'&&name.trim()&&await nameTaken(name.trim()))return Response.json({code:'name_taken',error:'Display name already used.'},{status:409});
         const blocked=await reserveRequest('signup',request.headers.get('x-hikmah-client'),request.headers.get('x-hikmah-proof'));
         if(blocked)return blocked;
         const ticket=crypto.randomUUID();

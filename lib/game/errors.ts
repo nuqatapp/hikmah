@@ -29,6 +29,7 @@ export const gameErrors={
   request_size:["Request is too large.","حجم الطلب أكبر من المسموح."],
   name_length:["Display name must be 2 to 40 characters.","يجب أن يتراوح اسم العرض بين حرفين و40 حرفًا."],
   username_format:["Username needs 3 to 24 letters, numbers or underscores.","استخدم من 3 إلى 24 حرفًا لاتينيًا أو رقمًا أو شرطة سفلية."],
+  name_taken:["Display name already used.","اسم العرض مستخدم بالفعل. اختر اسمًا آخر."],
   username_taken:["Username already used.","اسم المستخدم مستخدم بالفعل."],
   report_length:["Describe the issue in 5 to 1,000 characters.","صف المشكلة في 5 إلى 1000 حرف."],
   puzzle_missing:["Puzzle not found.","لم يتم العثور على اللغز."],

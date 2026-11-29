@@ -39,6 +39,7 @@ var gameErrors = {
   request_size: ["Request is too large.", "\u062D\u062C\u0645 \u0627\u0644\u0637\u0644\u0628 \u0623\u0643\u0628\u0631 \u0645\u0646 \u0627\u0644\u0645\u0633\u0645\u0648\u062D."],
   name_length: ["Display name must be 2 to 40 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0628\u064A\u0646 \u062D\u0631\u0641\u064A\u0646 \u064840 \u062D\u0631\u0641\u064B\u0627."],
   username_format: ["Username needs 3 to 24 letters, numbers or underscores.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0645\u0646 3 \u0625\u0644\u0649 24 \u062D\u0631\u0641\u064B\u0627 \u0644\u0627\u062A\u064A\u0646\u064A\u064B\u0627 \u0623\u0648 \u0631\u0642\u0645\u064B\u0627 \u0623\u0648 \u0634\u0631\u0637\u0629 \u0633\u0641\u0644\u064A\u0629."],
+  name_taken: ["Display name already used.", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u062E\u062A\u0631 \u0627\u0633\u0645\u064B\u0627 \u0622\u062E\u0631."],
   username_taken: ["Username already used.", "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644."],
   report_length: ["Describe the issue in 5 to 1,000 characters.", "\u0635\u0641 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0641\u064A 5 \u0625\u0644\u0649 1000 \u062D\u0631\u0641."],
   puzzle_missing: ["Puzzle not found.", "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0644\u063A\u0632."],
@@ -1533,6 +1534,9 @@ var ROUND_SECONDS = { mcq: 45, letters: 90, cryptogram: 180 };
 function normalize(v) {
   return v.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").toUpperCase().trim();
 }
+function nameKey(v) {
+  return normalize(v).replace(/\s+/g, " ");
+}
 function reward(ms) {
   const s = ms / 1e3;
   return 2 + (s <= 5 ? 5 : s <= 10 ? 3 : s <= 20 ? 2 : 1);
@@ -1620,6 +1624,16 @@ async function init() {
   for (let i = 0; i < c.length; i += 25) await batch(c.slice(i, i + 25).map((x) => ["INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation) VALUES(?,?,?,?,?,?,?,?)", [x.id, x.kind, x.locale, x.prompt, x.answer, JSON.stringify(x.choices), JSON.stringify(x.clues), x.explanation]]));
   await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");
 }
+async function nameTaken(name, except = "") {
+  return !!await one("SELECT id FROM profiles WHERE name_key=? AND id!=?", nameKey(name), except);
+}
+async function freeName(base) {
+  for (let n = 1; n <= 50; n++) {
+    const name = n === 1 ? base : base.slice(0, 39 - String(n).length) + " " + n;
+    if (!await nameTaken(name)) return name;
+  }
+  return base.slice(0, 31) + " " + uid().slice(0, 8);
+}
 async function ensureProfile(u) {
   if (!u.signed) return null;
   const existing = await profile(u.id);
@@ -1630,9 +1644,10 @@ async function ensureProfile(u) {
     }
     return existing;
   }
+  const name = await freeName(u.name);
   await batch([
-    ["INSERT OR IGNORE INTO profiles(id,name,created_at) VALUES(?,?,?)", [u.id, u.name, now()]],
-    ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) VALUES(?,?,20,'Welcome',?)", ["welcome:" + u.id, u.id, now()]]
+    ["INSERT OR IGNORE INTO profiles(id,name,name_key,created_at) VALUES(?,?,?,?)", [u.id, name, nameKey(name), now()]],
+    ["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) SELECT ?,?,20,'Welcome',? WHERE EXISTS(SELECT 1 FROM profiles WHERE id=?)", ["welcome:" + u.id, u.id, now(), u.id]]
   ]);
   if (u.authUserId) await run("UPDATE profiles SET auth_user_id=? WHERE id=? AND auth_user_id IS NULL", u.authUserId, u.id);
   return profile(u.id);
@@ -1644,7 +1659,7 @@ async function isAdmin(id) {
 async function profile(id) {
   const p = await one("SELECT p.*,(SELECT COALESCE(SUM(w.amount),0) FROM wallet w WHERE w.user=p.id) AS balance,EXISTS(SELECT 1 FROM site_settings s WHERE s.key='admin_user' AND s.value=p.id) AS is_admin FROM profiles p WHERE p.id=?", id);
   if (!p) return null;
-  const { is_admin, ...fields } = p;
+  const { is_admin, name_key: _key, ...fields } = p;
   return { ...fields, isAdmin: !!is_admin };
 }
 async function requireAccount() {
@@ -2024,7 +2039,8 @@ async function POST(req) {
         if (name.length < 2 || name.length > 40) throw new GameError("Display name must be 2 to 40 characters.");
         if (username && !/^[a-z0-9_]{3,24}$/.test(username)) throw new GameError("Username needs 3 to 24 letters, numbers or underscores.");
         if (username && await one("SELECT id FROM profiles WHERE username=? AND id!=?", username, a.id)) throw new GameError("Username already used.");
-        await run("UPDATE profiles SET name=?,username=?,country='',city='',age_group='',locale=? WHERE id=?", name, username || null, b.locale === "ar" ? "ar" : "en", a.id);
+        if (await nameTaken(name, a.id)) throw new GameError("Display name already used.");
+        await run("UPDATE profiles SET name=?,name_key=?,username=?,country='',city='',age_group='',locale=? WHERE id=?", name, nameKey(name), username || null, b.locale === "ar" ? "ar" : "en", a.id);
         return json({ profile: await profile(a.id) });
       }
       case "report": {
@@ -2260,7 +2276,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-leaderboard-2";
+var BACKEND_VERSION = "2026-11-29-names";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2369,9 +2385,10 @@ async function route(request, meta) {
     }
     if (resource === "maintenance" && method === "POST") return Response.json(await runPrivacyMaintenance(sql));
     if (resource === "signup-guard" && method === "POST") {
-      const { email } = await request.json();
+      const { email, name } = await request.json();
       if (typeof email !== "string" || email.length > 254) return Response.json({ error: "Invalid email." }, { status: 400 });
       return withDatabase(sql, async () => {
+        if (typeof name === "string" && name.trim() && await nameTaken(name.trim())) return Response.json({ code: "name_taken", error: "Display name already used." }, { status: 409 });
         const blocked = await reserveRequest("signup", request.headers.get("x-hikmah-client"), request.headers.get("x-hikmah-proof"));
         if (blocked) return blocked;
         const ticket = crypto.randomUUID();

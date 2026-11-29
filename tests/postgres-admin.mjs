@@ -98,6 +98,21 @@ try{
   assert.equal(answer.status,200);
   assert.equal((await answer.json()).reward,7);
 
+  // Display names are unique across accounts, whatever the letter case.
+  const rename=(actor,name)=>request(actor,'profile',{name,locale:'en'});
+  const taken=await rename(player,'ci ADMIN');
+  assert.equal(taken.status,400);assert.equal((await taken.json()).code,'name_taken');
+  assert.equal((await rename(player,'CI player')).status,200,'saving your own name is allowed');
+  assert.equal((await rename(player,'Renamed player')).status,200);
+  assert.equal((await rename(admin,'CI player')).status,200,'a released name can be taken');
+  assert.equal((await rename(admin,'CI admin')).status,200);assert.equal((await rename(player,'CI player')).status,200);
+  const guardName=name=>handleBackend(new Request('https://backend.invalid/?resource=signup-guard&method=POST',{method:'POST',
+    headers:{'x-hikmah-server-token':token,'x-hikmah-client':'6'.repeat(64),'x-hikmah-proof':'6'.repeat(64),'content-type':'application/json'},body:JSON.stringify({email:'new@example.invalid',name})}));
+  const takenSignup=await guardName(' ci player ');
+  assert.equal(takenSignup.status,409);assert.equal((await takenSignup.json()).code,'name_taken');
+  assert.equal((await guardName('Fresh nickname')).status,200);
+  await assert.rejects(sql`UPDATE hikmah.profiles SET name_key=(SELECT name_key FROM hikmah.profiles WHERE id=${admin.id}) WHERE id=${player.id}`,/profiles_name_key/,'the database itself refuses a duplicate');
+
   // The public leaderboard lists verified, unsuspended accounts only.
   const board=async period=>(await (await request(guest,'leaderboard',null,{period})).json()).rows;
   await sql`INSERT INTO hikmah.profiles(id,name,created_at) VALUES ('multiplayer-test-ci-a','Integration ci-a',${Date.now()})`;

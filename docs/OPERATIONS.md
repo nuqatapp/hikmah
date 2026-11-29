@@ -70,6 +70,8 @@ The 27 November 2026 release followed these steps: candidate version 7 and produ
 
 Release `2026-11-29-leaderboard-2` adds two things that only take effect once the Edge Function is deployed: the leaderboard lists verified, unsuspended accounts only (the 12 leftover `multiplayer-test-20260919-*` fixture profiles and any other unlinked profile no longer rank; nothing is deleted), and the `email-guard` resource that caps confirmation and password-reset emails at 5 an hour per visitor and 3 an hour per address. The matching frontend is safe ahead of the backend: the board is simply unfiltered and email requests are sent without the cap until the function is live.
 
+Release `2026-11-29-names` makes display names unique. Order matters: apply migration `20261129200000_unique_display_names` first (additive; the previous backend ignores the new `name_key` column), then deploy the Edge Function. The backend writes `name_key` on every profile insert and update, so deploying it before the migration breaks account creation. The migration renames nobody: for each existing name one profile keeps the claim (verified accounts first, then the oldest) and any other profile with that name must choose a different one the next time it saves its profile. A new account whose name is held gets the next free numbered variant, for example `Aroja 2`, and the sign-up form reports a taken nickname before the email is sent. Never merge accounts by nickname.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.
