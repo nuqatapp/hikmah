@@ -1967,7 +1967,7 @@ async function GET(req) {
     }
     if (action === "leaderboard") {
       const week = q.get("period") !== "all";
-      return json({ rows: await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0) });
+      return json({ rows: await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? AND p.auth_user_id IS NOT NULL AND p.banned=0 GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0) });
     }
     if (action === "profile") {
       const a = await requireAccount();
@@ -2259,7 +2259,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-multigame";
+var BACKEND_VERSION = "2026-11-29-leaderboard";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

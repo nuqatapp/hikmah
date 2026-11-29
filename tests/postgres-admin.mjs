@@ -97,6 +97,18 @@ try{
   const answer=await request(player,'answer',{id,roundId:round.id,answer:Number(snapshot.answer)});
   assert.equal(answer.status,200);
   assert.equal((await answer.json()).reward,7);
+
+  // The public leaderboard lists verified, unsuspended accounts only.
+  const board=async period=>(await (await request(guest,'leaderboard',null,{period})).json()).rows;
+  await sql`INSERT INTO hikmah.profiles(id,name,created_at) VALUES ('multiplayer-test-ci-a','Integration ci-a',${Date.now()})`;
+  await sql`INSERT INTO hikmah.attempts(id,round,"user",correct,answer,elapsed,created_at) VALUES ('ci-legacy-attempt',${round.id},'multiplayer-test-ci-a',1,'0',1000,${Date.now()})`;
+  for(const period of ['week','all'])assert.deepEqual((await board(period)).map(row=>[row.id,row.solved,row.points]),[[player.id,1,10]],'unverified profiles stay off the '+period+' board');
+  assert.equal((await request(admin,'ban',{id:player.id,banned:true})).status,200);
+  assert.deepEqual(await board('all'),[],'suspended accounts stay off the board');
+  assert.equal((await request(admin,'ban',{id:player.id,banned:false})).status,200);
+  assert.equal((await board('all')).length,1);
+  await sql`DELETE FROM hikmah.attempts WHERE id='ci-legacy-attempt'`;
+  await sql`DELETE FROM hikmah.profiles WHERE id='multiplayer-test-ci-a'`;
   const created=await request(player,'create',{kind:'mcq',locale:'ar',mode:'multi'});
   assert.equal(created.status,200);
   const match=await created.json();
