@@ -9,6 +9,7 @@ The seed file and the local tests are intentionally unchanged and still expect 8
 | `20260921_02_import_mcq_and_held_letters.sql` | 197 general knowledge MCQ, 11 proverbs, 23 proverbs staged inactive | Applied 21 Sep 2026 |
 | `20260921_04_preblank_repeated_answers.sql` | Activates 21 of the staged proverbs by storing the repeated answer already blanked | Applied 21 Sep 2026 |
 | `20260921_03_activate_after_backend_deploy.sql` | Activates the last 2 staged proverbs (kingdom, تأخيرة) | Run after the patched `hikmah-api` is deployed |
+| `20261129_01_fix_mcq_wording.sql` | Rewords 4 MCQ prompts (7 × 8 is exact, longest river scoped to Africa) | Applied 29 Nov 2026 |
 
 All files are idempotent (`on conflict (id) do nothing`). Imported ids look like `letters-<12 hex>`, `cryptogram-<12 hex>`, `mcq-<12 hex>`.
 
