@@ -42,3 +42,6 @@ legend{padding-inline:6px}
 .account-menu [role=menuitem][data-highlighted]{background:var(--secondary);color:var(--secondary-foreground)}
 .account-menu-line{height:1px;margin:6px 0;background:var(--border)}
 .panel h3{font-size:18px;margin:0}
+.player-open{width:100%;background:none;border-inline:0;border-top:0;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.player-open:hover strong,.player-open:focus-visible strong{text-decoration:underline}
+@media(max-width:980px){.player-open{width:auto}}

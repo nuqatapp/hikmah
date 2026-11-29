@@ -31,4 +31,5 @@ export function PuzzleLanguagePicker({t,puzzleLanguage,changePuzzleLanguage}:Pic
   onChange={value=>changePuzzleLanguage(value as PuzzleLanguage)}
   items={[['auto',t('Website language','لغة الموقع')],['en','English'],['ar','العربية']]}/>;
 }
+export function badgeName(wins:number,t:Props['t']){return wins>=50?t('Diamond','ماسي'):wins>=25?t('Platinum','بلاتيني'):wins>=10?t('Gold','ذهبي'):wins>=5?t('Silver','فضي'):wins>=1?t('Bronze','برونزي'):t('Curious mind','عقل فضولي')}
 export const kinds:Kind[]=['letters','mcq','cryptogram'];

@@ -32,6 +32,7 @@ export const gameErrors={
   name_taken:["Display name already used.","اسم العرض مستخدم بالفعل. اختر اسمًا آخر."],
   username_taken:["Username already used.","اسم المستخدم مستخدم بالفعل."],
   report_length:["Describe the issue in 5 to 1,000 characters.","صف المشكلة في 5 إلى 1000 حرف."],
+  player_missing:["Player not found.","لم يتم العثور على اللاعب."],
   puzzle_missing:["Puzzle not found.","لم يتم العثور على اللغز."],
   report_duplicate:["This report was already sent.","سبق إرسال هذا البلاغ."],
   prompt_length:["Puzzle text must be 3 to 600 characters.","يجب أن يتراوح نص اللغز بين 3 و600 حرف."],
