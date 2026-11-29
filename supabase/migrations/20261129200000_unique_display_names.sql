@@ -11,7 +11,7 @@ FROM (
   SELECT id,key,row_number() OVER (PARTITION BY key ORDER BY (auth_user_id IS NULL),created_at,id) AS position
   FROM (
     SELECT id,auth_user_id,created_at,
-      upper(btrim(regexp_replace(translate(regexp_replace(normalize(name,NFKC),'[ً-ٰٟـ]','','g'),'أإآى','اااي'),'\s+',' ','g'))) AS key
+      upper(btrim(regexp_replace(translate(regexp_replace(normalize(name,NFKC),'[ً-ٰٟـ]','','g'),'أإآى','اااي'),'[[:space:]]+',' ','g'))) AS key
     FROM hikmah.profiles WHERE name_key IS NULL
   ) named
 ) k
