@@ -11,13 +11,13 @@ export type RoomState={room:{id:string;code:string;kind:Kind;locale:Locale;mode:
 export type PuzzleLanguage=Locale|'auto';
 export type Props={locale:Locale;t:(en:string,ar:string)=>string;questionLocale:Locale;puzzleLanguage:PuzzleLanguage;changePuzzleLanguage:(value:PuzzleLanguage)=>void;profile:Profile|null;signed:boolean;refresh:()=>Promise<void>;onProfileChange?:(profile:Profile|null)=>void};
 export function isActiveGameConflict(message:string) {
- return message==='Finish or leave your current solo game first.'||message==='Finish or leave your current multi game first.';
+ return message==='You have too many games in progress. Finish or leave one first.';
 }
 export function StartGameError({error,t,active}:{error:string;t:Props['t'];active:ActiveGame[]}) {
  if(!isActiveGameConflict(error))return <>{gameErrorText(error,t)}</>;
- const game=active.find(game=>game.mode===(error.includes('solo')?'solo':'multi'));
+ const game=active[0];
  return <div className="flex-row">
-  <span>{t('Resume your current game or leave it before starting a new one.','تابع لعبتك الحالية أو غادرها قبل بدء لعبة جديدة.')}</span>
+  <span>{gameErrorText(error,t)}</span>
   {game&&<Link className="play-link underline" href={'/play?id='+encodeURIComponent(game.id)}>{t('Resume game','تابع اللعبة')}</Link>}
  </div>;
 }

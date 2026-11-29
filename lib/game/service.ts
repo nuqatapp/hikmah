@@ -29,9 +29,11 @@ export async function profile(id:string){const p=await one("SELECT p.*,(SELECT C
 export async function requireAccount(){const u=await identity();if(!u.signed)throw new GameError('Sign in to continue.',401);const p=await ensureProfile(u);if(p?.banned)throw new GameError('This account is suspended.',403);return u;}
 export async function requireAdmin(){const u=await requireAccount();if(!await isAdmin(u.id))throw new GameError('Administrator access required.',403);return u;}
 function contentRow(r:any):Content{return {...r,choices:JSON.parse(r.choices),clues:JSON.parse(r.clues)};}
+export const MAX_OPEN_GAMES=20;
 export async function createRoom(kind:Kind,locale:Locale,mode:'solo'|'multi',u:Awaited<ReturnType<typeof identity>>){if(!['mcq','letters','cryptogram'].includes(kind)||!['en','ar'].includes(locale))throw new GameError('Choose a game and language.');if(mode==='multi'&&!u.signed)throw new GameError('Sign in to play with friends.',401);
- const active=await one("SELECT r.id FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.mode=? AND r.status IN ('waiting','active') AND r.updated_at>? ORDER BY r.created_at DESC LIMIT 1",u.id,mode,now()-3600000);
- if(active)throw new GameError('Finish or leave your current '+mode+' game first.');
+ // Players may keep several games open at once; a high cap only stops runaway room creation.
+ const open=await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')",u.id);
+ if(open.n>=MAX_OPEN_GAMES)throw new GameError('You have too many games in progress. Finish or leave one first.');
  const total=mode==='multi'?5:10;const rows=await many('SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT ?',kind,locale,u.id,total);
  if(rows.length<(mode==='multi'?5:1))throw new GameError('Not enough puzzles in this language yet.');
  const id=uid(),code=uid().replace(/-/g,'').slice(0,8).toUpperCase(),t=now();
