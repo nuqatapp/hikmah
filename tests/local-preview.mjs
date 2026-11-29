@@ -26,7 +26,9 @@ for(const [index,name] of ['Alice','Bob','Charlie'].entries()){
  if(name!=='Charlie')db.prepare('INSERT INTO account_consents(auth_user_id,terms_version,capacity,relationship,accepted_at,verification_method) VALUES(?,?,?,?,?,?)').run(id,'2026-11-13','self',null,Date.now(),'local_test_fixture');
 }
 const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
-function tokenFor(user){return encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:user.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)})+'.local-only'}
+// One token per fixture user for the life of the preview, so a session stays valid across requests.
+const tokens=new Map(),passwords=new Map();
+function tokenFor(user){if(!tokens.has(user.id))tokens.set(user.id,encode({alg:'HS256',typ:'JWT'})+'.'+encode({sub:user.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+86400,iat:Math.floor(Date.now()/1000)})+'.local-only');return tokens.get(user.id)}
 function sessionFor(user){return {access_token:tokenFor(user),refresh_token:'local-'+user.id,expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,token_type:'bearer',user}}
 function userFrom(request){return [...users.values()].find(u=>request.headers.authorization==='Bearer '+tokenFor(u))}
 let origin='';
@@ -38,10 +40,21 @@ const server=createServer(async(request,response)=>{
   const chunks=[];for await(const chunk of request)chunks.push(chunk);const bytes=Buffer.concat(chunks);
   const url=new URL(request.url,'http://127.0.0.1');
   if(url.pathname==='/auth/v1/settings'){response.end(JSON.stringify({external:{email:true,google:false}}));return}
+  if(url.pathname==='/auth/v1/user'&&request.method==='PUT'){
+   // Account changes: a new password replaces the fixture password; a new email stays pending, as with real confirmation.
+   const user=userFrom(request),value=JSON.parse(bytes.toString()||'{}');
+   if(!user){response.statusCode=401;response.end(JSON.stringify({message:'Invalid fixture session'}));return}
+   if(typeof value.password==='string'){
+    if(value.password.length<8){response.statusCode=422;response.end(JSON.stringify({code:'weak_password',message:'Weak password'}));return}
+    passwords.set(user.id,value.password);
+   }
+   if(typeof value.email==='string')user.new_email=value.email;
+   response.end(JSON.stringify(user));return;
+  }
   if(url.pathname==='/auth/v1/user'){const user=userFrom(request);response.statusCode=user?200:401;response.end(JSON.stringify(user||{message:'Invalid fixture session'}));return}
   if(url.pathname==='/auth/v1/token'){
    const value=JSON.parse(bytes.toString()),user=url.searchParams.get('grant_type')==='refresh_token'?[...users.values()].find(u=>value.refresh_token==='local-'+u.id):users.get(value.email);
-   if(!user||(value.password&&value.password!==password)){response.statusCode=400;response.end(JSON.stringify({message:'Invalid fixture credentials'}));return}
+   if(!user||(value.password&&value.password!==(passwords.get(user.id)||password))){response.statusCode=400;response.end(JSON.stringify({code:'invalid_credentials',message:'Invalid fixture credentials'}));return}
    response.end(JSON.stringify(sessionFor(user)));return;
   }
   if(url.pathname==='/auth/v1/logout'){response.end('{}');return}
