@@ -74,6 +74,12 @@ Release `2026-11-29-names` makes display names unique. Order matters: apply migr
 
 Released 29 November 2026: migration `unique_display_names` applied, then candidate version 10 and production `hikmah-api-integrity` version 5 from commit 759dea2 (same bundle hash), verified on Deploy Preview 24 and on the production domain. Rollback: redeploy the entry file with commit d5e3b07 (`2026-11-29-multigame`); the `name_key` column can stay.
 
+### Account, profile and invites (30 November 2026)
+
+Three phases, none with a database change. Phase 1 (Settings hub, change password and email, header account menu) is frontend only. Phase 2 (`2026-11-29-player-card`, production version 6 from commit 9f0d8b1) adds the `room-player` action, which answers only for members of the same room. Phase 3 (`2026-11-30-invites`) makes rooms invite only: the `lobby` action serves no rooms, new codes are six characters from `ACDEFGHJKLMNPQRTUVWXY34679`, older eight-character codes still join, and `/j/CODE` opens a join card for signed-in friends. Deploy the backend before the frontend for phases 2 and 3; a frontend ahead of it only shows an error on the card. Rollback for any phase is a Netlify republish plus redeploying the previous entry file.
+
+In Supabase Authentication, turn on the setting that requires the current password when updating it: the Settings form already sends it, and without the setting the check is enforced only in the browser. The email-change confirmation uses the hosted Supabase template; test it with a real inbox after any template change.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

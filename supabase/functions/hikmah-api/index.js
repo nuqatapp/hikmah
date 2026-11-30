@@ -1679,6 +1679,20 @@ function contentRow(r) {
   return { ...r, choices: JSON.parse(r.choices), clues: JSON.parse(r.clues) };
 }
 var MAX_OPEN_GAMES = 20;
+var CODE_ALPHABET = "ACDEFGHJKLMNPQRTUVWXY34679";
+function randomCode() {
+  const bytes = new Uint32Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => CODE_ALPHABET[value % CODE_ALPHABET.length]).join("");
+}
+async function freeCode() {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = randomCode();
+    if (!await one("SELECT 1 AS used FROM rooms WHERE code=?", code)) return code;
+  }
+  return uid().replace(/-/g, "").slice(0, 8).toUpperCase();
+}
+var tidyCode = (value) => value.trim().replace(/[\s-]/g, "");
 async function createRoom(kind, locale, mode, u) {
   if (!["mcq", "letters", "cryptogram"].includes(kind) || !["en", "ar"].includes(locale)) throw new GameError("Choose a game and language.");
   if (mode === "multi" && !u.signed) throw new GameError("Sign in to play with friends.", 401);
@@ -1687,7 +1701,7 @@ async function createRoom(kind, locale, mode, u) {
   const total = mode === "multi" ? 5 : 10;
   const rows = await many("SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT ?", kind, locale, u.id, total);
   if (rows.length < (mode === "multi" ? 5 : 1)) throw new GameError("Not enough puzzles in this language yet.");
-  const id = uid(), code = uid().replace(/-/g, "").slice(0, 8).toUpperCase(), t = now();
+  const id = uid(), code = await freeCode(), t = now();
   const q = [["INSERT INTO rooms(id,code,kind,locale,mode,host,status,round,total,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", [id, code, kind, locale, mode, u.id, mode === "solo" ? "active" : "waiting", mode === "solo" ? 1 : 0, rows.length, t, t]], ["INSERT INTO members(room,user,joined_at,last_seen) VALUES(?,?,?,?)", [id, u.id, t, t]]];
   rows.forEach((c, i) => q.push(["INSERT INTO rounds(id,room,number,content_id,snapshot,started_at) VALUES(?,?,?,?,?,?)", [uid(), id, i + 1, c.id, JSON.stringify(snapshot(contentRow(c))), mode === "solo" && i === 0 ? t : null]]));
   await batch(q);
@@ -1695,6 +1709,7 @@ async function createRoom(kind, locale, mode, u) {
 }
 async function joinRoom(code, u) {
   if (!u.signed) throw new GameError("Sign in to join a room.", 401);
+  code = tidyCode(code);
   const r = await one("SELECT * FROM rooms WHERE (code=? OR id=?) AND mode='multi'", code.toUpperCase(), code);
   if (!r) throw new GameError("Room not found.", 404);
   const member = await one("SELECT * FROM members WHERE room=? AND user=?", r.id, u.id);
@@ -1704,6 +1719,13 @@ async function joinRoom(code, u) {
   const added = await one("SELECT * FROM members WHERE room=? AND user=? AND left_at IS NULL", r.id, u.id);
   if (!added) throw new GameError("Room is full.");
   return { id: r.id };
+}
+async function inviteInfo(code, u) {
+  if (!u.signed) throw new GameError("Sign in to join a room.", 401);
+  const r = await one("SELECT r.id,r.code,r.kind,r.locale,r.status,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players,EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND m.left_at IS NULL) AS member FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.code=? AND r.mode='multi'", u.id, tidyCode(code).toUpperCase());
+  if (!r) throw new GameError("Room not found.", 404);
+  const member = !!r.member;
+  return { id: member ? r.id : null, code: r.code, kind: r.kind, locale: r.locale, hostName: r.host_name, players: r.players, member, state: member && ["waiting", "active"].includes(r.status) ? "member" : r.status !== "waiting" ? "started" : r.players >= 8 ? "full" : "open" };
 }
 async function memberRoom(id, user) {
   const r = await one("SELECT r.* FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=? AND m.left_at IS NULL", id, user);
@@ -1930,7 +1952,7 @@ __export(game_route_exports, {
 });
 
 // backend/health.ts
-var actions = /* @__PURE__ */ new Set(["dashboard", "export", "room", "room-player", "lobby", "leaderboard", "profile", "admin", "health", "create", "join", "start", "leave", "answer", "skip", "next", "report", "content", "ban", "archive", "resolve", "consent", "delete", "get", "post", "signup_rejected", "callback_failed", "confirm_failed"]);
+var actions = /* @__PURE__ */ new Set(["dashboard", "export", "room", "room-player", "lobby", "invite", "leaderboard", "profile", "admin", "health", "create", "join", "start", "leave", "answer", "skip", "next", "report", "content", "ban", "archive", "resolve", "consent", "delete", "get", "post", "signup_rejected", "callback_failed", "confirm_failed"]);
 var resources = /* @__PURE__ */ new Set(["game", "avatar", "signup-guard", "signup-consent", "maintenance", "site"]);
 var siteAuthReasons = ["signup_rejected", "callback_failed", "confirm_failed"];
 var hourKey = (time) => new Date(time).toISOString().slice(0, 13);
@@ -1992,7 +2014,11 @@ async function GET(req) {
     if (action === "room-player") return json({ player: await roomPlayer(q.get("id") || "", q.get("player") || "", u) });
     if (action === "lobby") {
       await requireAccount();
-      return json({ rooms: await many("SELECT r.id,r.code,r.kind,r.locale,r.created_at,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.mode='multi' AND r.status='waiting' AND r.updated_at>? ORDER BY r.created_at DESC LIMIT 30", Date.now() - 36e5) });
+      return json({ rooms: [] });
+    }
+    if (action === "invite") {
+      await requireAccount();
+      return json({ invite: await inviteInfo(q.get("code") || "", u) });
     }
     if (action === "leaderboard") {
       const week = q.get("period") !== "all";
@@ -2289,7 +2315,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-player-card";
+var BACKEND_VERSION = "2026-11-30-invites";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

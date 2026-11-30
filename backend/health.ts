@@ -6,7 +6,7 @@ export type RequestMeta={resource:string;action:string;kind?:'auth'|'game';sql?:
 
 // Hourly counters in the private settings table: no player, room or address
 // identifiers, only a fixed vocabulary. Privacy maintenance removes them after 48 hours.
-const actions=new Set(['dashboard','export','room','room-player','lobby','leaderboard','profile','admin','health','create','join','start','leave','answer','skip','next','report','content','ban','archive','resolve','consent','delete','get','post','signup_rejected','callback_failed','confirm_failed']);
+const actions=new Set(['dashboard','export','room','room-player','lobby','invite','leaderboard','profile','admin','health','create','join','start','leave','answer','skip','next','report','content','ban','archive','resolve','consent','delete','get','post','signup_rejected','callback_failed','confirm_failed']);
 const resources=new Set(['game','avatar','signup-guard','signup-consent','maintenance','site']);
 export const siteAuthReasons=['signup_rejected','callback_failed','confirm_failed'];
 const hourKey=(time:number)=>new Date(time).toISOString().slice(0,13);

@@ -54,6 +54,18 @@ await assert.rejects(()=>s.roomPlayer(table.id,b.id,mapped),error=>error.status=
 await assert.rejects(()=>s.roomPlayer(table.id,b.id,guest),error=>error.status===403);
 await assert.rejects(()=>s.roomPlayer(table.id,mapped.id,a),error=>error.status===404,'a profile outside the room cannot be looked up');
 assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved','wins']);
+// Invites: friendly six-character codes, a join card for signed-in friends, and old eight-character codes still work.
+assert.match(table.code,/^[ACDEFGHJKLMNPQRTUVWXY34679]{6}$/);
+const invited=await s.inviteInfo(' '+table.code.toLowerCase().slice(0,3)+'-'+table.code.toLowerCase().slice(3)+' ',mapped);
+assert.deepEqual(invited,{id:null,code:table.code,kind:'mcq',locale:'en',hostName:'Alice',players:2,member:false,state:'open'});
+assert.deepEqual([(await s.inviteInfo(table.code,a)).state,(await s.inviteInfo(table.code,a)).id],['member',table.id]);
+await assert.rejects(()=>s.inviteInfo(table.code,guest),error=>error.status===401,'guests sign in before seeing an invitation');
+await assert.rejects(()=>s.inviteInfo('ZZZZZZ',a),error=>error.status===404);
+await s.run("UPDATE rooms SET code='A1B2C3D4' WHERE id=?",table.id);
+assert.equal((await s.joinRoom('a1b2c3d4',mapped)).id,table.id,'old eight-character codes keep working');
+assert.equal((await s.joinRoom(' A1B2-C3D4 ',mapped)).id,table.id);
+await s.leaveRoom(table.id,mapped.id);
+await s.startRoom(table.id,a.id);assert.equal((await s.inviteInfo('A1B2C3D4',mapped)).state,'started');
 await s.leaveRoom(table.id,b.id);await s.leaveRoom(table.id,a.id);
 const race=await s.createRoom('cryptogram','en','multi',a);await s.joinRoom(race.code,b);await s.startRoom(race.id,a.id);clock+=4000;
 let raceState=await s.roomState(race.id,a),raceRound=await s.one('SELECT * FROM rounds WHERE id=?',raceState.round.id);const correctAnswer=solve(JSON.parse(raceRound.snapshot));

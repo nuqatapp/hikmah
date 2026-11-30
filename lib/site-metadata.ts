@@ -4,6 +4,7 @@ export const pageTitles:Record<string,readonly [string,string]>={
   '/':['Wisdom games','ألعاب الحكمة'],
   '/play':['Play','العب'],
   '/multiplayer':['Play together','العب مع الأصدقاء'],
+  '/j':['Join a game','انضم إلى لعبة'],
   '/leaderboard':['Leaderboard','المتصدرون'],
   '/profile':['My journey','رحلتي'],
   '/settings':['Settings','الإعدادات'],
