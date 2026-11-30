@@ -6,11 +6,12 @@ import {authConfig} from '@/lib/supabase/config';
 import type {Props} from './shared';
 
 type Account={email:string;pending:string;password:boolean};
-type Notice={text:string;failed:boolean}|null;
+// A notice keeps both languages (or the error code) so it follows a language switch while visible.
+type Notice={done:[string,string]}|{code:string}|null;
+const failure=(error:unknown):Notice=>({code:String((error as {code?:unknown})?.code||'')});
 const coded=(code:string)=>Object.assign(new Error(code),{code});
 
-function message(error:unknown,t:Props['t']) {
-  const code=String((error as {code?:unknown})?.code||'');
+function message(code:string,t:Props['t']) {
   if(code==='wrong_password'||code==='current_password_mismatch'||code==='invalid_credentials')return t('The current password is not correct.','كلمة المرور الحالية غير صحيحة.');
   if(code==='mismatch')return t('The new passwords do not match.','كلمتا المرور الجديدتان غير متطابقتين.');
   if(code==='too_short'||code==='weak_password')return t('Use a new password of at least 8 characters.','استخدم كلمة مرور جديدة من 8 أحرف على الأقل.');
@@ -67,8 +68,8 @@ export function AccountSecurity({t}:{t:Props['t']}) {
       // This device stays signed in; any other device must sign in with the new password.
       await client.auth.signOut({scope:'others'}).catch(()=>{});
       form.reset();
-      setPasswordNotice({text:t('Password changed. You are still signed in here; other devices were signed out.','تم تغيير كلمة المرور. ما زلت مسجلاً هنا، وتم تسجيل الخروج من الأجهزة الأخرى.'),failed:false});
-    } catch(error) {setPasswordNotice({text:message(error,t),failed:true})}
+      setPasswordNotice({done:['Password changed. You are still signed in here; other devices were signed out.','تم تغيير كلمة المرور. ما زلت مسجلاً هنا، وتم تسجيل الخروج من الأجهزة الأخرى.']});
+    } catch(error) {setPasswordNotice(failure(error))}
     finally {setBusy(false)}
   }
   async function changeEmail(event:FormEvent<HTMLFormElement>) {
@@ -82,11 +83,12 @@ export function AccountSecurity({t}:{t:Props['t']}) {
       const {error}=await browserAuth().auth.updateUser({email},{emailRedirectTo:window.location.origin+'/auth/callback?next=/settings'});
       if(error)throw error;
       form.reset();const updated=await readAccount();if(updated)setAccount(updated);
-      setEmailNotice({text:t('Almost done. Open the confirmation email to finish. Your email changes only after you confirm.','بقيت خطوة. افتح رسالة التأكيد لإكمال التغيير. لن يتغير بريدك إلا بعد التأكيد.'),failed:false});
-    } catch(error) {setEmailNotice({text:message(error,t),failed:true})}
+      setEmailNotice({done:['Almost done. Open the confirmation email to finish. Your email changes only after you confirm.','بقيت خطوة. افتح رسالة التأكيد لإكمال التغيير. لن يتغير بريدك إلا بعد التأكيد.']});
+    } catch(error) {setEmailNotice(failure(error))}
     finally {setBusy(false)}
   }
 
+  const show=(notice:Notice)=>notice&&('code' in notice?<div className="notice error" role="alert">{message(notice.code,t)}</div>:<div className="notice" role="status">{t(...notice.done)}</div>);
   if(!account)return <p className="muted" role="status">{t('Loading your account…','جارٍ تحميل حسابك…')}</p>;
   return <>
     <div><span className="muted" style={{fontSize:14}}>{t('Email','البريد الإلكتروني')}</span><p><bdi dir="ltr">{account.email}</bdi></p>
@@ -101,7 +103,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
           <label className="field">{t('New password','كلمة المرور الجديدة')}<input name="next" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t('At least 8 characters.','8 أحرف على الأقل.')}</span></label>
           <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<input name="confirm" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128}/></label>
         </div>
-        {passwordNotice&&<div className={'notice'+(passwordNotice.failed?' error':'')} role={passwordNotice.failed?'alert':'status'}>{passwordNotice.text}</div>}
+        {show(passwordNotice)}
         <button className="btn outline" disabled={busy} style={{justifySelf:'start'}}>{t('Change password','تغيير كلمة المرور')}</button>
       </form>
       <form onSubmit={changeEmail} className="stack" aria-labelledby="change-email">
@@ -110,7 +112,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
           <label className="field">{t('New email','البريد الإلكتروني الجديد')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254}/></label>
           <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128}/></label>
         </div>
-        {emailNotice&&<div className={'notice'+(emailNotice.failed?' error':'')} role={emailNotice.failed?'alert':'status'}>{emailNotice.text}</div>}
+        {show(emailNotice)}
         <button className="btn outline" disabled={busy} style={{justifySelf:'start'}}>{t('Send confirmation','إرسال رسالة التأكيد')}</button>
       </form>
     </>}
