@@ -33,3 +33,12 @@
 fieldset{border:1px solid var(--input);border-radius:12px;padding:16px;min-width:0}
 legend{padding-inline:6px}
 @media(max-width:650px){.storage-notice{align-items:flex-start;flex-direction:column;gap:10px;padding:14px}.storage-notice .btn{align-self:flex-end}}
+
+.avatar-btn{display:inline-grid;place-items:center;padding:0;border:2px solid var(--border);border-radius:50%;background:var(--card);min-width:44px;min-height:44px;overflow:hidden}
+.avatar-btn .avatar{width:40px;height:40px}
+.account-menu{z-index:60;min-width:200px;padding:8px;background:var(--card);color:var(--foreground);border:2px solid var(--border);border-radius:16px;box-shadow:0 5px 0 var(--shadow);font-size:15px}
+.account-menu-name{padding:8px 12px;font-weight:700;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu [role=menuitem]{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border-radius:10px;color:inherit;cursor:pointer;outline:none}
+.account-menu [role=menuitem][data-highlighted]{background:var(--secondary);color:var(--secondary-foreground)}
+.account-menu-line{height:1px;margin:6px 0;background:var(--border)}
+.panel h3{font-size:18px;margin:0}

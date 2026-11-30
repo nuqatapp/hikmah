@@ -1,0 +1,24 @@
+'use client';
+import Link from 'next/link';
+import {DropdownMenu} from 'radix-ui';
+import {LogOut,Settings,User} from 'lucide-react';
+import {avatar,type Profile,type Props} from './shared';
+
+// Header menu for signed-in players: My journey, Settings, Sign out.
+export function AccountMenu({t,profile,arabic}:{t:Props['t'];profile:Profile;arabic:boolean}) {
+  async function signOut() {
+    try {await fetch('/auth/signout',{method:'POST'})} finally {window.location.assign('/')}
+  }
+  return <DropdownMenu.Root dir={arabic?'rtl':'ltr'} modal={false}>
+    <DropdownMenu.Trigger asChild><button className="avatar-btn" aria-label={t('Account menu','قائمة الحساب')}>{avatar(profile)}</button></DropdownMenu.Trigger>
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content className="account-menu" align="end" sideOffset={8} lang={arabic?'ar':'en'}>
+        <DropdownMenu.Label className="account-menu-name">{profile.name}</DropdownMenu.Label>
+        <DropdownMenu.Item asChild><Link href="/profile"><User size={16}/>{t('My journey','رحلتي')}</Link></DropdownMenu.Item>
+        <DropdownMenu.Item asChild><Link href="/settings"><Settings size={16}/>{t('Settings','الإعدادات')}</Link></DropdownMenu.Item>
+        <DropdownMenu.Separator className="account-menu-line"/>
+        <DropdownMenu.Item onSelect={signOut}><LogOut size={16}/>{t('Sign out','تسجيل الخروج')}</DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu.Root>;
+}
