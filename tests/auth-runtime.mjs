@@ -105,7 +105,18 @@ try {
   assert.equal(data.actor.authUserId,uuid);
   assert(!JSON.stringify(data).includes('forged-admin'));
   assert.match(verified.headers.get('cache-control'),/no-store/);
-  assert.equal((await fetch(origin+'/reset-password',{headers})).status,200);
+  // Being signed in is not enough to reach the reset page: it needs a just-opened reset link for this account.
+  const directReset=await fetch(origin+'/reset-password',{headers,redirect:'manual'});
+  assert.equal(directReset.status,307);assert.equal(directReset.headers.get('location'),'/settings#account');
+  for(const marker of ['22222222-2222-4222-8222-222222222222','']){
+    const wrongMarker=await fetch(origin+'/reset-password',{headers:{Cookie:cookie+'; __Host-hikmah_recovery='+marker},redirect:'manual'});
+    assert.equal(wrongMarker.headers.get('location'),'/settings#account','a marker for another account does not open the page');
+  }
+  assert.equal((await fetch(origin+'/reset-password',{headers:{Cookie:cookie+'; __Host-hikmah_recovery='+uuid}})).status,200);
+  assert.equal((await fetch(origin+'/reset-password',{headers:{Cookie:'__Host-hikmah_recovery='+uuid},redirect:'manual'})).headers.get('location'),'/login?error=callback','the marker alone is not a session');
+  assert.equal((await fetch(origin+'/auth/recovery',{method:'POST',headers:{Origin:'https://evil.invalid'}})).status,403);
+  const closed=await fetch(origin+'/auth/recovery',{method:'POST',headers:{Origin:origin}});
+  assert.equal(closed.status,204);assert.match(closed.headers.get('set-cookie'),/__Host-hikmah_recovery=;.*Max-Age=0/i);
   allowed=false;
   const revoked=await fetch(origin+'/api/game?action=dashboard',{headers});
   assert.equal((await revoked.json()).actor.signed,false,'revoked identity must become guest');
@@ -116,6 +127,11 @@ try {
     assert.equal(callback.status,303);assert.equal(callback.headers.get('location'),'/');
     assert(callback.headers.get('set-cookie')?.includes('sb-127-auth-token'));
   }
+  const resetCallback=await fetch(origin+'/auth/callback?code=valid-code&next=%2Freset-password',{headers:{Cookie:pkce},redirect:'manual'});
+  assert.equal(resetCallback.headers.get('location'),'/reset-password');
+  assert(resetCallback.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_recovery='+uuid+';')),'a reset link returning through the callback opens the reset page');
+  const plainCallback=await fetch(origin+'/auth/callback?code=valid-code&next=%2Fprofile',{headers:{Cookie:pkce},redirect:'manual'});
+  assert(!plainCallback.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_recovery=')),'an ordinary sign-in never opens the reset page');
   const missing=await fetch(origin+'/auth/callback?next=/admin',{redirect:'manual'});
   assert.equal(missing.headers.get('location'),'/login?error=callback');
   const emailToken='a'.repeat(64),verificationUrl=origin+'/auth/confirm/verify';
@@ -148,6 +164,9 @@ try {
     assert.equal(verifiedEmail.status,303);assert.equal(verifiedEmail.headers.get('location'),destination);
     assert(verifiedEmail.headers.get('set-cookie')?.includes('sb-127-auth-token'));
     assert.equal(verifiedEmail.headers.get('referrer-policy'),'no-referrer');
+    const recovery=verifiedEmail.headers.getSetCookie().find(value=>value.startsWith('__Host-hikmah_recovery='));
+    if(type==='recovery'){assert(recovery?.startsWith('__Host-hikmah_recovery='+uuid+';'),'a reset link opens the reset page for this account');assert.match(recovery,/Max-Age=900/i);assert.match(recovery,/HttpOnly/i);}
+    else assert.equal(recovery,undefined,'an email confirmation never opens the reset page');
   }
   const signupUrl=origin+'/auth/signup';
   const consent={version:'2026-11-13',capacity:'guardian',relationship:'legal_guardian',accepted:true,legalCapacity:true,childDataConsent:true};

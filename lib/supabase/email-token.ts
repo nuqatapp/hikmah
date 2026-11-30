@@ -15,3 +15,9 @@ export function readSignupMarker(value:string|undefined):{userId:string;next:str
 }
 
 export const signupBrowserCookie=process.env.NODE_ENV==='production'?'__Host-hikmah_signup':'hikmah_signup';
+
+// Set when a password-reset link is opened. The reset page needs it, so being
+// signed in is not enough to choose a new password without the current one.
+export const recoveryCookie=process.env.NODE_ENV==='production'?'__Host-hikmah_recovery':'hikmah_recovery';
+export const recoveryWindowSeconds=900;
+export const recoveryCookieOptions={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax' as const,path:'/'};
