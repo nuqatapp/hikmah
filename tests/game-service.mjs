@@ -46,6 +46,15 @@ for(const kind of ['letters','mcq','cryptogram'])for(const locale of ['en','ar']
  const result=await s.roomState(multi.id,b);assert.equal(result.room.status,'finished');assert.equal(result.players.find(p=>p.user===a.id).wins,5);
 }
 // Simultaneous correct submissions still award one round and one reward.
+// Player card: only someone at the same table may ask, only about someone at that table, and only these fields come back.
+const table=await s.createRoom('mcq','en','multi',a);await s.joinRoom(table.code,b);
+const seen=await s.roomPlayer(table.id,b.id,a);
+assert.deepEqual(Object.keys(seen).sort(),['avatar','name','solved','username','wins']);assert.equal(seen.name,'Bob');assert.equal(typeof seen.solved,'number');assert.equal(typeof seen.wins,'number');
+await assert.rejects(()=>s.roomPlayer(table.id,b.id,mapped),error=>error.status===403,'someone outside the room is refused');
+await assert.rejects(()=>s.roomPlayer(table.id,b.id,guest),error=>error.status===403);
+await assert.rejects(()=>s.roomPlayer(table.id,mapped.id,a),error=>error.status===404,'a profile outside the room cannot be looked up');
+assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved','wins']);
+await s.leaveRoom(table.id,b.id);await s.leaveRoom(table.id,a.id);
 const race=await s.createRoom('cryptogram','en','multi',a);await s.joinRoom(race.code,b);await s.startRoom(race.id,a.id);clock+=4000;
 let raceState=await s.roomState(race.id,a),raceRound=await s.one('SELECT * FROM rounds WHERE id=?',raceState.round.id);const correctAnswer=solve(JSON.parse(raceRound.snapshot));
 const competing=await Promise.all([s.submit(race.id,raceRound.id,correctAnswer,a),s.submit(race.id,raceRound.id,correctAnswer,b)]);assert.equal(competing.filter(x=>x.correct).length,1);assert.equal((await s.one('SELECT COUNT(*) n FROM wallet WHERE id=?','reward:'+raceRound.id)).n,competing.some(move=>move.reward>0)?1:0);await s.leaveRoom(race.id,a.id);await s.leaveRoom(race.id,b.id);

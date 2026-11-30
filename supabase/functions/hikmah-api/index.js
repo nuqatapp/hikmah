@@ -42,6 +42,7 @@ var gameErrors = {
   name_taken: ["Display name already used.", "\u0627\u0633\u0645 \u0627\u0644\u0639\u0631\u0636 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644. \u0627\u062E\u062A\u0631 \u0627\u0633\u0645\u064B\u0627 \u0622\u062E\u0631."],
   username_taken: ["Username already used.", "\u0627\u0633\u0645 \u0627\u0644\u0645\u0633\u062A\u062E\u062F\u0645 \u0645\u0633\u062A\u062E\u062F\u0645 \u0628\u0627\u0644\u0641\u0639\u0644."],
   report_length: ["Describe the issue in 5 to 1,000 characters.", "\u0635\u0641 \u0627\u0644\u0645\u0634\u0643\u0644\u0629 \u0641\u064A 5 \u0625\u0644\u0649 1000 \u062D\u0631\u0641."],
+  player_missing: ["Player not found.", "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0644\u0627\u0639\u0628."],
   puzzle_missing: ["Puzzle not found.", "\u0644\u0645 \u064A\u062A\u0645 \u0627\u0644\u0639\u062B\u0648\u0631 \u0639\u0644\u0649 \u0627\u0644\u0644\u063A\u0632."],
   report_duplicate: ["This report was already sent.", "\u0633\u0628\u0642 \u0625\u0631\u0633\u0627\u0644 \u0647\u0630\u0627 \u0627\u0644\u0628\u0644\u0627\u063A."],
   prompt_length: ["Puzzle text must be 3 to 600 characters.", "\u064A\u062C\u0628 \u0623\u0646 \u064A\u062A\u0631\u0627\u0648\u062D \u0646\u0635 \u0627\u0644\u0644\u063A\u0632 \u0628\u064A\u0646 3 \u0648600 \u062D\u0631\u0641."],
@@ -1799,6 +1800,17 @@ async function submit(id, roundId, answer, u, skip = false) {
   await batch(q);
   return { correct: false };
 }
+var STATS = "SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
+async function playerStats(id) {
+  return one(STATS, id, id, id, id, id);
+}
+async function roomPlayer(id, playerId, u) {
+  await memberRoom(id, u.id);
+  const p = await one("SELECT p.name,p.username,p.avatar FROM members m JOIN profiles p ON p.id=m.user WHERE m.room=? AND m.user=?", id, playerId);
+  if (!p) throw new GameError("Player not found.", 404);
+  const stats = await playerStats(playerId);
+  return { name: p.name, username: p.username || null, avatar: p.avatar || null, solved: stats.solved, wins: stats.wins };
+}
 async function dashboard(u) {
   await init();
   const p = await ensureProfile(u);
@@ -1918,7 +1930,7 @@ __export(game_route_exports, {
 });
 
 // backend/health.ts
-var actions = /* @__PURE__ */ new Set(["dashboard", "export", "room", "lobby", "leaderboard", "profile", "admin", "health", "create", "join", "start", "leave", "answer", "skip", "next", "report", "content", "ban", "archive", "resolve", "consent", "delete", "get", "post", "signup_rejected", "callback_failed", "confirm_failed"]);
+var actions = /* @__PURE__ */ new Set(["dashboard", "export", "room", "room-player", "lobby", "leaderboard", "profile", "admin", "health", "create", "join", "start", "leave", "answer", "skip", "next", "report", "content", "ban", "archive", "resolve", "consent", "delete", "get", "post", "signup_rejected", "callback_failed", "confirm_failed"]);
 var resources = /* @__PURE__ */ new Set(["game", "avatar", "signup-guard", "signup-consent", "maintenance", "site"]);
 var siteAuthReasons = ["signup_rejected", "callback_failed", "confirm_failed"];
 var hourKey = (time) => new Date(time).toISOString().slice(0, 13);
@@ -1977,6 +1989,7 @@ async function GET(req) {
       await requireAccountConsent(u);
     }
     if (action === "room") return json(await roomState(q.get("id") || "", u));
+    if (action === "room-player") return json({ player: await roomPlayer(q.get("id") || "", q.get("player") || "", u) });
     if (action === "lobby") {
       await requireAccount();
       return json({ rooms: await many("SELECT r.id,r.code,r.kind,r.locale,r.created_at,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.mode='multi' AND r.status='waiting' AND r.updated_at>? ORDER BY r.created_at DESC LIMIT 30", Date.now() - 36e5) });
@@ -1987,7 +2000,7 @@ async function GET(req) {
     }
     if (action === "profile") {
       const a = await requireAccount();
-      return json({ profile: await profile(a.id), stats: await one("SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins", a.id, a.id, a.id, a.id, a.id), history: await many("SELECT r.id,r.kind,r.mode,r.status,r.created_at,COUNT(CASE WHEN rr.winner=? THEN 1 END) AS solved,r.total FROM rooms r JOIN members m ON m.room=r.id LEFT JOIN rounds rr ON rr.room=r.id WHERE m.user=? GROUP BY r.id,m.user ORDER BY r.created_at DESC LIMIT 30", a.id, a.id), wallet: await many("SELECT amount,reason,created_at FROM wallet WHERE user=? ORDER BY created_at DESC LIMIT 40", a.id) });
+      return json({ profile: await profile(a.id), stats: await playerStats(a.id), history: await many("SELECT r.id,r.kind,r.mode,r.status,r.created_at,COUNT(CASE WHEN rr.winner=? THEN 1 END) AS solved,r.total FROM rooms r JOIN members m ON m.room=r.id LEFT JOIN rounds rr ON rr.room=r.id WHERE m.user=? GROUP BY r.id,m.user ORDER BY r.created_at DESC LIMIT 30", a.id, a.id), wallet: await many("SELECT amount,reason,created_at FROM wallet WHERE user=? ORDER BY created_at DESC LIMIT 40", a.id) });
     }
     if (action === "admin") {
       await requireAdmin();
@@ -2276,7 +2289,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-29-names";
+var BACKEND_VERSION = "2026-11-29-player-card";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
