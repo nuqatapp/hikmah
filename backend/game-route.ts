@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from './http';
-import {init,identity,dashboard,createRoom,joinRoom,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
+import {init,identity,dashboard,createRoom,joinRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
 import {type Kind,type Locale,normalize,nameKey} from '@/lib/game/rules';
 import {healthSummary} from './health';
 import {accountConsent,requireAccountConsent,acceptAccountConsent,exportAccountData,requestAccountErasure} from '@/lib/game/privacy';
@@ -12,7 +12,9 @@ export async function GET(req:NextRequest){try{await init();const q=req.nextUrl.
  if(u.signed){await requireAccount();await requireAccountConsent(u)}
  if(action==='room')return json(await roomState(q.get('id')||'',u));
  if(action==='room-player')return json({player:await roomPlayer(q.get('id')||'',q.get('player')||'',u)});
- if(action==='lobby'){await requireAccount();return json({rooms:await many("SELECT r.id,r.code,r.kind,r.locale,r.created_at,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.mode='multi' AND r.status='waiting' AND r.updated_at>? ORDER BY r.created_at DESC LIMIT 30",Date.now()-3600000)});}
+ // Rooms are invite only: there is no public list. Older open tabs still poll this action, so it answers with none.
+ if(action==='lobby'){await requireAccount();return json({rooms:[]});}
+ if(action==='invite'){await requireAccount();return json({invite:await inviteInfo(q.get('code')||'',u)});}
  // Public ranking: only verified accounts that are not suspended. Legacy or test profiles without a verified login never appear.
  if(action==='leaderboard'){const week=q.get('period')!=='all';return json({rows:await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? AND p.auth_user_id IS NOT NULL AND p.banned=0 GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50",week?Date.now()-604800000:0)});}
  if(action==='profile'){const a=await requireAccount();return json({profile:await profile(a.id),stats:await playerStats(a.id),history:await many("SELECT r.id,r.kind,r.mode,r.status,r.created_at,COUNT(CASE WHEN rr.winner=? THEN 1 END) AS solved,r.total FROM rooms r JOIN members m ON m.room=r.id LEFT JOIN rounds rr ON rr.room=r.id WHERE m.user=? GROUP BY r.id,m.user ORDER BY r.created_at DESC LIMIT 30",a.id,a.id),wallet:await many('SELECT amount,reason,created_at FROM wallet WHERE user=? ORDER BY created_at DESC LIMIT 40',a.id)});}

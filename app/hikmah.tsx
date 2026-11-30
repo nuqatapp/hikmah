@@ -18,7 +18,7 @@ import {AccountOnboarding} from '@/components/hikmah/account-onboarding';
 import {AccountMenu} from '@/components/hikmah/account-menu';
 import { ArrowRight,Coins,Moon,Settings,Sun,User } from 'lucide-react';
 import { useCallback,useEffect,useRef,useState } from 'react';
-export default function Hikmah({view='home',signedInitially=false}:{view?:View;signedInitially?:boolean}){
+export default function Hikmah({view='home',signedInitially=false,invite}:{view?:View;signedInitially?:boolean;invite?:string}){
  const {locale,setLocale,dark,setDark}=useUiLocale();
  const [puzzleLanguage,setPuzzleLanguage]=useState<PuzzleLanguage>('auto'),[data,setData]=useState<any>(null),[error,setError]=useState('');
  const [erasure,setErasure]=useState('');
@@ -57,5 +57,5 @@ export default function Hikmah({view='home',signedInitially=false}:{view?:View;s
   <div className="flex-row">{active.map(game=><Link key={game.id} href={'/play?id='+encodeURIComponent(game.id)}>
    {t('Resume game','تابع اللعبة')} · {title(game.kind,locale)} · {game.mode==='multi'?t('Friends','الأصدقاء'):t('Solo','فردي')}<ArrowRight size={16}/>
   </Link>)}</div>
- </section>}{signed&&data?.consent&&!data.consent.accepted&&view!=='settings'?<AccountOnboarding t={t} onAccepted={refresh}/>:view==='home'?<Home {...props} active={active}/>:view==='play'?<Play {...props}/>:view==='multiplayer'?<Lobby {...props} active={active}/>:view==='leaderboard'?<Leaderboard {...props}/>:view==='profile'?<Journey {...props}/>:view==='settings'?<Preferences {...props} dark={dark} setDark={setDark} setLocale={setLocale}/>:<Admin {...props}/>}</main><footer className="footer"><span>Hikmah / حكمة</span>{p?.isAdmin&&<Link href="/admin">{t('Administration','الإدارة')}</Link>}<LegalLinks arabic={locale==='ar'}/></footer><StorageNotice arabic={locale==='ar'}/></div>
+ </section>}{signed&&data?.consent&&!data.consent.accepted&&view!=='settings'?<AccountOnboarding t={t} onAccepted={refresh}/>:view==='home'?<Home {...props} active={active}/>:view==='play'?<Play {...props}/>:view==='multiplayer'?<Lobby {...props} active={active} invite={invite}/>:view==='leaderboard'?<Leaderboard {...props}/>:view==='profile'?<Journey {...props}/>:view==='settings'?<Preferences {...props} dark={dark} setDark={setDark} setLocale={setLocale}/>:<Admin {...props}/>}</main><footer className="footer"><span>Hikmah / حكمة</span>{p?.isAdmin&&<Link href="/admin">{t('Administration','الإدارة')}</Link>}<LegalLinks arabic={locale==='ar'}/></footer><StorageNotice arabic={locale==='ar'}/></div>
 }

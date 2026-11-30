@@ -128,6 +128,14 @@ try{
   assert.equal(created.status,200);
   const match=await created.json();
   assert.equal((await request(admin,'room',null,{id:match.id})).status,403);
+  // Rooms are invite only: no list of waiting rooms is served, and an invitation shows only the join card.
+  assert.match(match.code,/^[ACDEFGHJKLMNPQRTUVWXY34679]{6}$/);
+  assert.deepEqual(await (await request(admin,'lobby')).json(),{rooms:[]});
+  const inviteResponse=await request(admin,'invite',null,{code:match.code.toLowerCase()});
+  assert.equal(inviteResponse.status,200);
+  assert.deepEqual((await inviteResponse.json()).invite,{id:null,code:match.code,kind:'mcq',locale:'ar',hostName:'CI player',players:1,member:false,state:'open'});
+  assert.equal((await request(guest,'invite',null,{code:match.code})).status,401);
+  assert.equal((await request(admin,'invite',null,{code:'ZZZZZZ'})).status,404);
   const joined=await request(admin,'join',{code:match.code});
   assert.equal(joined.status,200);
   assert.equal((await joined.json()).id,match.id);

@@ -16,7 +16,7 @@ async function preferences(){
 export async function generateMetadata():Promise<Metadata>{
   const {locale,explicit,path}=await preferences();
   const url=path&&publicPages.some(page=>page===path)?siteUrl+path:null;
-  const title=(path&&pageTitles[path]?.[locale==='ar'?1:0]||'Hikmah')+' | '+(locale==='ar'?'حكمة':'Hikmah');
+  const title=(path&&pageTitles[path.startsWith('/j/')?'/j':path]?.[locale==='ar'?1:0]||'Hikmah')+' | '+(locale==='ar'?'حكمة':'Hikmah');
   const description=locale==='ar'?'قليل من الحكمة، كل يوم. العب الحروف الناقصة والاختيار المتعدد والشفرة بالعربية أو الإنجليزية، بمفردك أو مع أصدقائك.':'A little wisdom, every day. Play Missing Letters, Multiple Choice and Cryptogram in Arabic or English, solo or with friends.';
   return {title,description,metadataBase:new URL(siteUrl),manifest:'/manifest.webmanifest',
     openGraph:{title,description,type:'website',siteName:'Hikmah | حكمة',locale:locale==='ar'?'ar_SA':'en_US',url:url||siteUrl,images:[{url:'/share.png?v=3',width:1200,height:630,alt:'Hikmah | حكمة'}]},
