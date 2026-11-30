@@ -3,6 +3,7 @@ import {createClient} from '@supabase/supabase-js';
 import {useEffect,useState, type FormEvent} from 'react';
 import {browserAuth} from '@/lib/supabase/client';
 import {authConfig} from '@/lib/supabase/config';
+import {emailChangeReturn,emailChangeState,emailChangeText} from '@/lib/supabase/email-change';
 import type {Props} from './shared';
 
 type Account={email:string;pending:string;password:boolean};
@@ -45,6 +46,8 @@ async function readAccount():Promise<Account|null> {
 
 export function AccountSecurity({t}:{t:Props['t']}) {
   const [account,setAccount]=useState<Account|null>(null),[busy,setBusy]=useState(false);
+  // Result of an email-change link that returned here, read once from the address.
+  const [linkResult,setLinkResult]=useState(()=>typeof window==='undefined'?null:emailChangeState(new URLSearchParams(window.location.search).get('email')));
   const [passwordNotice,setPasswordNotice]=useState<Notice>(null),[emailNotice,setEmailNotice]=useState<Notice>(null);
   useEffect(()=>{
     let active=true;
@@ -76,11 +79,11 @@ export function AccountSecurity({t}:{t:Props['t']}) {
     event.preventDefault();
     const form=event.currentTarget,data=new FormData(form);
     const email=String(data.get('email')||'').trim(),current=String(data.get('current')||'');
-    setBusy(true);setEmailNotice(null);
+    setBusy(true);setEmailNotice(null);setLinkResult(null);
     try {
       if(email.toLowerCase()===account!.email.toLowerCase())throw coded('same_email');
       await confirmPassword(account!.email,current);
-      const {error}=await browserAuth().auth.updateUser({email},{emailRedirectTo:window.location.origin+'/auth/callback?next=/settings'});
+      const {error}=await browserAuth().auth.updateUser({email},{emailRedirectTo:window.location.origin+'/auth/callback?next='+encodeURIComponent(emailChangeReturn)});
       if(error)throw error;
       form.reset();const updated=await readAccount();if(updated)setAccount(updated);
       setEmailNotice({done:['Almost done. Open the confirmation email to finish. Your email changes only after you confirm.','بقيت خطوة. افتح رسالة التأكيد لإكمال التغيير. لن يتغير بريدك إلا بعد التأكيد.']});
@@ -92,7 +95,8 @@ export function AccountSecurity({t}:{t:Props['t']}) {
   if(!account)return <p className="muted" role="status">{t('Loading your account…','جارٍ تحميل حسابك…')}</p>;
   return <>
     <div><span className="muted" style={{fontSize:14}}>{t('Email','البريد الإلكتروني')}</span><p><bdi dir="ltr">{account.email}</bdi></p>
-      {account.pending&&<p className="notice" role="status">{t('Waiting for confirmation of ','بانتظار تأكيد ')}<bdi dir="ltr">{account.pending}</bdi>{t('. Check both inboxes.','. تحقق من البريدين.')}</p>}</div>
+      {linkResult&&<p className={'notice'+(linkResult==='expired'?' error':'')} role={linkResult==='expired'?'alert':'status'}>{emailChangeText(linkResult,t,true)}</p>}
+      {account.pending&&linkResult!=='changed'&&<p className="notice" role="status">{t('Waiting for confirmation of ','بانتظار تأكيد ')}<bdi dir="ltr">{account.pending}</bdi>{t('. Check both inboxes.','. تحقق من البريدين.')}</p>}</div>
     {!account.password?<p className="muted">{t('You sign in with Google, so your email and password are managed in your Google account.','تسجّل الدخول عبر جوجل، لذا يُدار بريدك وكلمة مرورك من حسابك في جوجل.')}</p>:<>
       <form onSubmit={changePassword} className="stack" aria-labelledby="change-password">
         <h3 id="change-password">{t('Change password','تغيير كلمة المرور')}</h3>

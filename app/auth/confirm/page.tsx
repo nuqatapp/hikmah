@@ -12,7 +12,7 @@ export const metadata: Metadata = {title:'Confirm email | Hikmah',referrer:'stri
 export default async function ConfirmEmail({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const params=await searchParams;
   const token=validEmailTokenHash(params.token_hash)?params.token_hash:'';
-  const type=params.type==='email'||params.type==='recovery'?params.type:'';
+  const type=params.type==='email'||params.type==='recovery'||params.type==='email_change'?params.type:'';
   // Sign in straight from the email link when a person opened it: an email
   // scanner's fetch carries no user gesture and never runs the page script.
   // It must not replace another account's session, so it needs either the

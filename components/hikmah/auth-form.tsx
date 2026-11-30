@@ -8,6 +8,7 @@ import {safeNext} from '@/lib/supabase/config';
 import {useUiLocale} from './use-locale';
 import {LegalLinks} from './legal-links';
 import {StorageNotice} from './storage-notice';
+import {emailChangeState,emailChangeText,type EmailChangeState} from '@/lib/supabase/email-change';
 import {AccountConsentFields,consentFromForm} from './account-consent-fields';
 
 type Mode = 'signin' | 'signup' | 'forgot' | 'reset';
@@ -15,6 +16,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit')return t('Email requests are temporarily limited. Try again later, or continue as a guest.','طلبات البريد محدودة مؤقتًا. حاول لاحقًا، أو تابع اللعب كضيف.');
  if(code==='email_address_not_authorized')return t('Account email is not available right now. Continue as a guest or contact support.','بريد الحساب غير متاح حاليًا. تابع كضيف أو تواصل مع الدعم.');
  if(code==='email_not_confirmed')return t('Confirm your email before signing in.','أكد بريدك الإلكتروني قبل تسجيل الدخول.');
+ const emailChange=emailChangeState(code.replace(/^email_change_/,''));
+ if(code.startsWith('email_change_')&&emailChange)return emailChangeText(emailChange,t,false);
  if(code==='callback')return t('We could not complete sign-in from this link. If you already confirmed your email, sign in below with your password. Otherwise request a new link.','تعذر إكمال الدخول من هذا الرابط. إذا أكدت بريدك بالفعل، سجل الدخول أدناه بكلمة مرورك. وإلا فاطلب رابطًا جديدًا.');
  if(code==='reset_sent')return t('If an account exists, a password reset link has been sent.','إذا كان الحساب موجودًا، فستصلك رسالة لإعادة تعيين كلمة المرور.');
  if(code==='signup_consent')return t('Accept the account terms and provide the required consent.','وافق على شروط الحساب وقدّم الموافقة المطلوبة.');
@@ -24,8 +27,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;
 }
-export function AuthForm({configured, google, next, reset = false, callbackError = false, initialMode = 'signin'}: {
-  configured: boolean; google: boolean; next: string; reset?: boolean; callbackError?: boolean; initialMode?: 'signin' | 'signup';
+export function AuthForm({configured, google, next, reset = false, callbackError = false, emailChange = null, initialMode = 'signin'}: {
+  configured: boolean; google: boolean; next: string; reset?: boolean; callbackError?: boolean; emailChange?: EmailChangeState | null; initialMode?: 'signin' | 'signup';
 }) {
   const {locale,setLocale}=useUiLocale();
   const arabic=locale==='ar';
@@ -52,9 +55,9 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   }
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{if(signupEmail)heading.current?.focus()},[signupEmail]);
-  const [message, setMessage] = useState(callbackError ? 'We could not complete sign-in from this link. If you already confirmed your email, sign in below with your password. Otherwise request a new link.' : '');
-  const [failed, setFailed] = useState(callbackError);
-  const [messageCode,setMessageCode]=useState(callbackError?'callback':'');
+  const [message, setMessage] = useState(callbackError ? 'We could not complete sign-in from this link. If you already confirmed your email, sign in below with your password. Otherwise request a new link.' : emailChange ? 'Email change link opened.' : '');
+  const [failed, setFailed] = useState(callbackError || emailChange === 'expired');
+  const [messageCode,setMessageCode]=useState(callbackError?'callback':emailChange?'email_change_'+emailChange:'');
   const t = (en: string, ar: string) => arabic ? ar : en;
   function change(value: Mode) { setMode(value); setSignupEmail(''); setMessage(''); setMessageCode(''); setFailed(false); }
   async function submit(event: FormEvent<HTMLFormElement>) {
