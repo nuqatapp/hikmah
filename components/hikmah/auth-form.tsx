@@ -89,6 +89,9 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         if (password !== form.get('confirm')) throw new Error(t('Passwords do not match.', 'كلمتا المرور غير متطابقتين.'));
         const {error} = await client.auth.updateUser({password});
         if (error) throw error;
+        // Other devices must sign in with the new password, and the reset page closes.
+        await client.auth.signOut({scope: 'others'}).catch(() => {});
+        await fetch('/auth/recovery', {method: 'POST'}).catch(() => {});
         window.location.assign('/'); return;
       }
     } catch (error) {

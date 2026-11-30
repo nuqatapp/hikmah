@@ -3,7 +3,7 @@ import {cookies} from 'next/headers';
 import {createClient} from '@supabase/supabase-js';
 import {authConfig,safeNext} from '@/lib/supabase/config';
 import {noteAuthFailure} from '@/lib/monitoring/health';
-import {readSignupMarker,signupBrowserCookie,validEmailTokenHash} from '@/lib/supabase/email-token';
+import {readSignupMarker,recoveryCookie,recoveryCookieOptions,recoveryWindowSeconds,signupBrowserCookie,validEmailTokenHash} from '@/lib/supabase/email-token';
 
 export async function POST(request:Request) {
   const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
@@ -46,6 +46,10 @@ export async function POST(request:Request) {
       verifiedUserId=data.user?.id;
     }
     if(type==='email'&&jar.has(signupBrowserCookie))jar.set(signupBrowserCookie,'',{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:0});
+    if(type==='recovery'){
+      if(!verifiedUserId)return fail();
+      jar.set(recoveryCookie,verifiedUserId,{...recoveryCookieOptions,maxAge:recoveryWindowSeconds});
+    }
     const next=marker&&verifiedUserId===marker.userId?safeNext(marker.next):'/';
     return new Response(null,{status:303,headers:{...headers,Location:type==='recovery'?'/reset-password':next}});
   }catch{return fail()}
