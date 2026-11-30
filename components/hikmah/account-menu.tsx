@@ -11,7 +11,7 @@ export function AccountMenu({t,profile,arabic}:{t:Props['t'];profile:Profile;ara
   }
   return <DropdownMenu.Root dir={arabic?'rtl':'ltr'} modal={false}>
     <DropdownMenu.Trigger asChild><button className="avatar-btn" aria-label={t('Account menu','قائمة الحساب')}>{avatar(profile)}</button></DropdownMenu.Trigger>
-    <DropdownMenu.Portal>
+    {/* Rendered inside the header, not a body portal, so the open menu stays within a page landmark. */}
       <DropdownMenu.Content className="account-menu" align="end" sideOffset={8} lang={arabic?'ar':'en'}>
         <DropdownMenu.Label className="account-menu-name">{profile.name}</DropdownMenu.Label>
         <DropdownMenu.Item asChild><Link href="/profile"><User size={16}/>{t('My journey','رحلتي')}</Link></DropdownMenu.Item>
@@ -19,6 +19,5 @@ export function AccountMenu({t,profile,arabic}:{t:Props['t'];profile:Profile;ara
         <DropdownMenu.Separator className="account-menu-line"/>
         <DropdownMenu.Item onSelect={signOut}><LogOut size={16}/>{t('Sign out','تسجيل الخروج')}</DropdownMenu.Item>
       </DropdownMenu.Content>
-    </DropdownMenu.Portal>
   </DropdownMenu.Root>;
 }

@@ -1,6 +1,7 @@
 import {redirect} from 'next/navigation';
 import {getCurrentUser} from '@/lib/auth';
 import {authConfig, safeNext} from '@/lib/supabase/config';
+import {emailChangeState} from '@/lib/supabase/email-change';
 import {AuthForm} from '@/components/hikmah/auth-form';
 export const dynamic = 'force-dynamic';
 export default async function LoginPage({searchParams}: {searchParams: Promise<Record<string, string | undefined>>}) {
@@ -15,5 +16,5 @@ export default async function LoginPage({searchParams}: {searchParams: Promise<R
       if (response.ok) google = Boolean((await response.json()).external?.google);
     } catch {}
   }
-  return <AuthForm configured={!!config} google={google} next={next} callbackError={params.error === 'callback'} initialMode={params.mode === 'signup' ? 'signup' : 'signin'} />;
+  return <AuthForm configured={!!config} google={google} next={next} callbackError={params.error === 'callback'} emailChange={emailChangeState(params.email)} initialMode={params.mode === 'signup' ? 'signup' : 'signin'} />;
 }

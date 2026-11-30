@@ -21,6 +21,7 @@ const automaticHash='c'.repeat(64);
 const mismatchedHash='d'.repeat(64);
 const otherBrowserHash='e'.repeat(64);
 const consumedEmailTokens=new Set();
+const emailChangeHash='f'.repeat(64),firstOfTwoHash='9'.repeat(64);
 let emailGuard=200;const emailGuardDigests=[],sentLinks=[];
 const prefixedEmailToken='pkce_'+'b'.repeat(56);
 const mock = createServer(async (request,response) => {
@@ -41,6 +42,12 @@ const mock = createServer(async (request,response) => {
     emailVerifications++;
     let body='';for await(const chunk of request)body+=chunk;
     const input=JSON.parse(body),key=input.type+':'+input.token_hash;
+    if(input.type==='email_change'){
+      // The first of two confirmations is accepted without a session; the completed change returns one.
+      if(input.token_hash===firstOfTwoHash){response.end('{"msg":"Confirmation link accepted. Please proceed to confirm link sent to the other email","code":"200"}');return;}
+      if(input.token_hash!==emailChangeHash||consumedEmailTokens.has(key)){response.statusCode=403;response.end('{"code":"otp_expired","message":"Email link is invalid or has expired"}');return;}
+      consumedEmailTokens.add(key);response.end(JSON.stringify(session));return;
+    }
     if(!['a'.repeat(64),prefixedEmailToken,automaticHash,mismatchedHash,otherBrowserHash].includes(input.token_hash)||consumedEmailTokens.has(key)){response.statusCode=400;response.end('{"message":"Invalid or expired token"}');return;}
     consumedEmailTokens.add(key);response.end(JSON.stringify(session));return;
   }
@@ -134,6 +141,19 @@ try {
   assert(!plainCallback.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_recovery=')),'an ordinary sign-in never opens the reset page');
   const missing=await fetch(origin+'/auth/callback?next=/admin',{redirect:'manual'});
   assert.equal(missing.headers.get('location'),'/login?error=callback');
+  // Email-change links: the hosted link returns through the callback, marked in `next`.
+  const changeReturn=origin+'/auth/callback?next='+encodeURIComponent('/settings?email=check');
+  const signedOutLogin=state=>'/login?next=%2Fsettings%23account&email='+state;
+  assert.equal((await fetch(changeReturn+'&code=valid-code',{headers:{Cookie:pkce},redirect:'manual'})).headers.get('location'),'/settings?email=changed#account','a completed change in the requesting browser');
+  assert.equal((await fetch(changeReturn+'&code=from-another-browser',{redirect:'manual'})).headers.get('location'),signedOutLogin('opened'),'another browser cannot exchange the code and is not shown a sign-in error');
+  assert.equal((await fetch(changeReturn,{headers,redirect:'manual'})).headers.get('location'),'/settings?email=opened#account','the first of two confirmations returns without a code');
+  assert.equal((await fetch(changeReturn+'&error=access_denied&error_code=otp_expired',{headers,redirect:'manual'})).headers.get('location'),'/settings?email=expired#account');
+  assert.equal((await fetch(changeReturn+'&error=access_denied&error_code=otp_expired',{redirect:'manual'})).headers.get('location'),signedOutLogin('expired'));
+  assert.equal((await fetch(origin+'/auth/callback?next=%2Fsettings',{redirect:'manual'})).headers.get('location'),'/login?error=callback','an ordinary failed sign-in is unchanged');
+  for(const [state,text] of [['changed','Your email has been changed. Sign in with your new email.'],['pending','First confirmation done.'],['expired','invalid or has expired']]){
+    const page=await (await fetch(origin+signedOutLogin(state))).text();
+    assert(page.includes(text),'the sign-in page explains the '+state+' email change');
+  }
   const emailToken='a'.repeat(64),verificationUrl=origin+'/auth/confirm/verify';
   const confirmPage=await fetch(origin+'/auth/confirm?type=email&token_hash='+emailToken);
   assert.equal(confirmPage.status,200);assert.match(confirmPage.headers.get('cache-control'),/no-store/);
@@ -168,6 +188,19 @@ try {
     if(type==='recovery'){assert(recovery?.startsWith('__Host-hikmah_recovery='+uuid+';'),'a reset link opens the reset page for this account');assert.match(recovery,/Max-Age=900/i);assert.match(recovery,/HttpOnly/i);}
     else assert.equal(recovery,undefined,'an email confirmation never opens the reset page');
   }
+  // Email-change template links confirm through the site in any browser and never sign that browser in.
+  const changePage=await (await fetch(origin+'/auth/confirm?type=email_change&token_hash='+emailChangeHash,{headers:{'Sec-Fetch-User':'?1'}})).text();
+  assert(changePage.includes('value="email_change"')&&!changePage.includes('name="automatic"'),'an email change always needs an explicit confirmation');
+  const change=(hash,cookies)=>fetch(verificationUrl,{method:'POST',headers:{Origin:origin,...(cookies&&{Cookie:cookies})},body:form('email_change',hash),redirect:'manual'});
+  const checksBeforeChange=emailVerifications;
+  const firstOfTwo=await change(firstOfTwoHash);
+  assert.equal(firstOfTwo.headers.get('location'),signedOutLogin('pending'));
+  const changedElsewhere=await change(emailChangeHash);
+  assert.equal(changedElsewhere.headers.get('location'),signedOutLogin('changed'),'a different browser completes the change');
+  assert(!changedElsewhere.headers.getSetCookie().some(value=>value.startsWith('sb-127-auth-token')),'confirming an email change never signs the browser in');
+  assert.equal((await change(emailChangeHash,cookie)).headers.get('location'),'/settings?email=expired#account','a used link reports that it no longer works');
+  assert.equal((await change(firstOfTwoHash,cookie)).headers.get('location'),'/settings?email=pending#account');
+  assert.equal(emailVerifications,checksBeforeChange+4);
   const signupUrl=origin+'/auth/signup';
   const consent={version:'2026-11-13',capacity:'guardian',relationship:'legal_guardian',accepted:true,legalCapacity:true,childDataConsent:true};
   const signupBody={name:'Player',email:'test@example.invalid',password:'test-password-only',consent};
@@ -258,7 +291,7 @@ try {
   const erasedLogout=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:origin},redirect:'manual'});
   assert.equal(erasedLogout.status,303);assertSessionCleared(erasedLogout);
   assert(healthEvents.includes('confirm_failed'),'handled confirmation failures are counted');assert(!healthEvents.includes('callback_failed'),'a callback without a code is not a sign-in failure');
-  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, verified signup consent, browser-bound confirmation, duplicate signup, redirect isolation, logout and CSRF protection.');
+  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, verified signup consent, browser-bound confirmation, email change in any browser, duplicate signup, redirect isolation, logout and CSRF protection.');
 } finally {
   if(child.exitCode===null){const exited=once(child,'exit');child.kill('SIGTERM');await exited;}
   mock.closeAllConnections();await new Promise(r=>mock.close(r));

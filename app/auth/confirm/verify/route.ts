@@ -3,6 +3,7 @@ import {cookies} from 'next/headers';
 import {createClient} from '@supabase/supabase-js';
 import {authConfig,safeNext} from '@/lib/supabase/config';
 import {noteAuthFailure} from '@/lib/monitoring/health';
+import {emailChangeDestination} from '@/lib/supabase/email-change';
 import {readSignupMarker,recoveryCookie,recoveryCookieOptions,recoveryWindowSeconds,signupBrowserCookie,validEmailTokenHash} from '@/lib/supabase/email-token';
 
 export async function POST(request:Request) {
@@ -19,9 +20,23 @@ export async function POST(request:Request) {
     const body=await request.text();
     if(body.length>4096)return new Response('Request too large',{status:413,headers});
     const form=new URLSearchParams(body),token=form.get('token_hash')||'',type=form.get('type');
-    if(!validEmailTokenHash(token)||(type!=='email'&&type!=='recovery'))return fail();
+    if(!validEmailTokenHash(token)||(type!=='email'&&type!=='recovery'&&type!=='email_change'))return fail();
     const client=await serverAuth();
     if(!client)return fail();
+    if(type==='email_change'){
+      // Confirm in an isolated client: an email-change link confirms the change in any browser
+      // and never signs this browser in or replaces the session it already has.
+      const config=authConfig();
+      if(!config)return fail();
+      const verifier=createClient(config.url,config.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+      const {data,error}=await verifier.auth.verifyOtp({token_hash:token,type});
+      const current=(await client.auth.getUser()).data.user;
+      // Someone else is signed in here: the change is done, but its result is not theirs to see.
+      if(!error&&current&&data.session&&data.user?.id!==current.id)return new Response(null,{status:303,headers:{...headers,Location:'/'}});
+      // Supabase answers the first of two required confirmations without a session.
+      const state=error?'expired':data.session?'changed':'pending';
+      return new Response(null,{status:303,headers:{...headers,Location:emailChangeDestination(state,!!current)}});
+    }
     const jar=await cookies();
     const marker=readSignupMarker(jar.get(signupBrowserCookie)?.value);
     let verifiedUserId:string|undefined;
