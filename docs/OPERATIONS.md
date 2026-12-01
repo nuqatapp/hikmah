@@ -80,6 +80,20 @@ Three phases, none with a database change. Phase 1 (Settings hub, change passwor
 
 In Supabase Authentication, turn on the setting that requires the current password when updating it: the Settings form already sends it, and without the setting the check is enforced only in the browser. Install `supabase/templates/email-change.html` as the hosted Change email address template (suggested subject: `Confirm your Hikmah email change / تأكيد تغيير بريد حكمة`); a frontend deployment does not apply it. Its link opens `/auth/confirm` with `type=email_change`, so the change can be confirmed in any browser and the confirming browser is never signed in. Until it is installed, the default hosted link keeps working: it returns through `/auth/callback?next=/settings?email=check`, and a return without a usable code (another browser, the first of two confirmations, an expired link) shows an explanation in Settings or on the sign-in page instead of a sign-in error. Test both addresses with a real inbox after any template change.
 
+## Avatar privacy (`2026-12-01-avatar-privacy`)
+
+No database change. Photos are cropped in the browser to a 512x512 WebP (JPEG where the browser cannot write WebP), so the original file never leaves the device. The backend then rebuilds every upload from its picture data alone (`lib/game/avatar-image.ts`): EXIF including GPS, XMP, ICC profiles, comments and trailing bytes are dropped, anything larger than 512x512 is refused, and the rebuilt file is checked again before it is stored. `node tests/avatar-privacy.mjs` covers this.
+
+Release order: deploy the backend first, then the frontend. An older frontend against the new backend can only upload photos that are already 512x512 or smaller; larger ones get a clear bilingual message until the page is reloaded.
+
+Avatars stored before this release were saved byte for byte. After the backend is live, clean them once from a trusted machine:
+
+1. `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/reprocess-avatars.mjs` reports how many files need cleaning and changes nothing.
+2. Add `--apply` to rewrite them. Each file keeps its path and format, is turned upright, scaled to fit 512x512 and read back to confirm it is clean. Clean files are skipped, so it is safe to run again.
+3. Run step 1 once more and confirm `pending` and `failed` are both 0. Browsers may show a cached copy for up to a day.
+
+The service-role key is used only in that shell. Do not add it to Netlify or commit it.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

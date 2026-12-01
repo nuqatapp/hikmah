@@ -48,6 +48,8 @@ export const gameErrors={
   image_size:["Maximum image size is 5 MB.","الحد الأقصى لحجم الصورة 5 ميغابايت."],
   image_choice:["Choose an image up to 5 MB.","اختر صورة بحجم لا يتجاوز 5 ميغابايت."],
   image_format:["Use a PNG, JPEG or WebP image.","استخدم صورة بصيغة PNG أو JPEG أو WebP."],
+  image_dimensions:["Crop the photo to 512 by 512 pixels or smaller.","قص الصورة إلى 512 في 512 بكسل أو أصغر."],
+  image_metadata:["This photo could not be cleaned of hidden details. Try another one.","تعذر تنظيف هذه الصورة من البيانات المخفية. جرّب صورة أخرى."],
   over_request_rate_limit:["Too many requests. Try again later.","طلبات كثيرة. حاول لاحقًا."],
 } as const;
 
