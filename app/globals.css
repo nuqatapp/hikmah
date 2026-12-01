@@ -61,3 +61,12 @@ legend{padding-inline:6px}
 .crop-zoom{display:flex;align-items:center;gap:10px;width:min(280px,100%)}
 .crop-zoom input{flex:1;min-height:44px;accent-color:var(--primary)}
 .crop-preview{width:72px;height:72px;border-radius:50%;border:2px solid var(--border);flex-shrink:0}
+
+/* Destructive actions only. The brand palette has no red, so it is defined here. */
+:root{--danger:#a3201a;--danger-foreground:#fff}
+:root.dark{--danger:#ffb4ab;--danger-foreground:#410e0b}
+.panel.danger-zone{border-color:var(--danger)}
+.danger-zone h2{color:var(--danger)}
+.btn.danger{background:var(--danger);color:var(--danger-foreground);border-color:var(--danger)}
+.btn.danger:disabled{opacity:.55}
+.how-to-play{display:inline-flex;align-items:center;gap:6px}

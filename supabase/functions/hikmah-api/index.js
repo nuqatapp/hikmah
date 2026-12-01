@@ -1830,10 +1830,10 @@ async function playerStats(id) {
 }
 async function roomPlayer(id, playerId, u) {
   await memberRoom(id, u.id);
-  const p = await one("SELECT p.name,p.username,p.avatar FROM members m JOIN profiles p ON p.id=m.user WHERE m.room=? AND m.user=?", id, playerId);
+  const p = await one("SELECT p.name,p.avatar FROM members m JOIN profiles p ON p.id=m.user WHERE m.room=? AND m.user=?", id, playerId);
   if (!p) throw new GameError("Player not found.", 404);
   const stats = await playerStats(playerId);
-  return { name: p.name, username: p.username || null, avatar: p.avatar || null, solved: stats.solved, wins: stats.wins };
+  return { name: p.name, avatar: p.avatar || null, solved: stats.solved, wins: stats.wins };
 }
 async function dashboard(u) {
   await init();
@@ -2032,7 +2032,7 @@ async function GET(req) {
     }
     if (action === "admin") {
       await requireAdmin();
-      return json({ content: await many("SELECT * FROM content ORDER BY kind,locale,id"), reports: await many("SELECT r.*,c.prompt FROM reports r LEFT JOIN content c ON c.id=r.content_id ORDER BY r.created_at DESC LIMIT 100"), users: await many("SELECT id,name,username,banned,created_at FROM profiles ORDER BY created_at DESC LIMIT 100") });
+      return json({ content: await many("SELECT * FROM content ORDER BY kind,locale,id"), reports: await many("SELECT r.*,c.prompt FROM reports r LEFT JOIN content c ON c.id=r.content_id ORDER BY r.created_at DESC LIMIT 100"), users: await many("SELECT id,name,banned,created_at FROM profiles ORDER BY created_at DESC LIMIT 100") });
     }
     if (action === "health") {
       await requireAdmin();
@@ -2076,12 +2076,10 @@ async function POST(req) {
         return json({ ok: true, state: await roomState(String(b.id), u) });
       case "profile": {
         const a = await requireAccount();
-        const name = String(b.name || "").trim(), username = String(b.username || "").trim().toLowerCase();
+        const name = String(b.name || "").trim();
         if (name.length < 2 || name.length > 40) throw new GameError("Display name must be 2 to 40 characters.");
-        if (username && !/^[a-z0-9_]{3,24}$/.test(username)) throw new GameError("Username needs 3 to 24 letters, numbers or underscores.");
-        if (username && await one("SELECT id FROM profiles WHERE username=? AND id!=?", username, a.id)) throw new GameError("Username already used.");
         if (await nameTaken(name, a.id)) throw new GameError("Display name already used.");
-        await run("UPDATE profiles SET name=?,name_key=?,username=?,country='',city='',age_group='',locale=? WHERE id=?", name, nameKey(name), username || null, b.locale === "ar" ? "ar" : "en", a.id);
+        await run("UPDATE profiles SET name=?,name_key=?,country='',city='',age_group='',locale=? WHERE id=?", name, nameKey(name), b.locale === "ar" ? "ar" : "en", a.id);
         return json({ profile: await profile(a.id) });
       }
       case "report": {
@@ -2476,7 +2474,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-01-avatar-privacy";
+var BACKEND_VERSION = "2026-12-02-one-name";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

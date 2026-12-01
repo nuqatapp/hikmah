@@ -49,7 +49,7 @@ for(const kind of ['letters','mcq','cryptogram'])for(const locale of ['en','ar']
 // Player card: only someone at the same table may ask, only about someone at that table, and only these fields come back.
 const table=await s.createRoom('mcq','en','multi',a);await s.joinRoom(table.code,b);
 const seen=await s.roomPlayer(table.id,b.id,a);
-assert.deepEqual(Object.keys(seen).sort(),['avatar','name','solved','username','wins']);assert.equal(seen.name,'Bob');assert.equal(typeof seen.solved,'number');assert.equal(typeof seen.wins,'number');
+assert.deepEqual(Object.keys(seen).sort(),['avatar','name','solved','wins']);assert.equal(seen.name,'Bob');assert.equal(typeof seen.solved,'number');assert.equal(typeof seen.wins,'number');
 await assert.rejects(()=>s.roomPlayer(table.id,b.id,mapped),error=>error.status===403,'someone outside the room is refused');
 await assert.rejects(()=>s.roomPlayer(table.id,b.id,guest),error=>error.status===403);
 await assert.rejects(()=>s.roomPlayer(table.id,mapped.id,a),error=>error.status===404,'a profile outside the room cannot be looked up');

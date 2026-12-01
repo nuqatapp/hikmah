@@ -1,6 +1,7 @@
 'use client';
 import {createClient} from '@supabase/supabase-js';
-import {useEffect,useState, type FormEvent} from 'react';
+import {KeyRound,Mail} from 'lucide-react';
+import {useEffect,useRef,useState, type FormEvent} from 'react';
 import {browserAuth} from '@/lib/supabase/client';
 import {authConfig} from '@/lib/supabase/config';
 import {emailChangeReturn,emailChangeState,emailChangeText} from '@/lib/supabase/email-change';
@@ -9,6 +10,7 @@ import type {Props} from './shared';
 type Account={email:string;pending:string;password:boolean};
 // A notice keeps both languages (or the error code) so it follows a language switch while visible.
 type Notice={done:[string,string]}|{code:string}|null;
+type Open='password'|'email'|null;
 const failure=(error:unknown):Notice=>({code:String((error as {code?:unknown})?.code||'')});
 const coded=(code:string)=>Object.assign(new Error(code),{code});
 
@@ -49,6 +51,8 @@ export function AccountSecurity({t}:{t:Props['t']}) {
   // Result of an email-change link that returned here, read once from the address.
   const [linkResult,setLinkResult]=useState(()=>typeof window==='undefined'?null:emailChangeState(new URLSearchParams(window.location.search).get('email')));
   const [passwordNotice,setPasswordNotice]=useState<Notice>(null),[emailNotice,setEmailNotice]=useState<Notice>(null);
+  const [open,setOpen]=useState<Open>(null);
+  const passwordButton=useRef<HTMLButtonElement>(null),emailButton=useRef<HTMLButtonElement>(null);
   useEffect(()=>{
     let active=true;
     void readAccount().then(found=>{if(active&&found)setAccount(found)});
@@ -70,7 +74,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
       if(error)throw error;
       // This device stays signed in; any other device must sign in with the new password.
       await client.auth.signOut({scope:'others'}).catch(()=>{});
-      form.reset();
+      form.reset();setOpen(null);passwordButton.current?.focus();
       setPasswordNotice({done:['Password changed. You are still signed in here; other devices were signed out.','تم تغيير كلمة المرور. ما زلت مسجلاً هنا، وتم تسجيل الخروج من الأجهزة الأخرى.']});
     } catch(error) {setPasswordNotice(failure(error))}
     finally {setBusy(false)}
@@ -85,40 +89,59 @@ export function AccountSecurity({t}:{t:Props['t']}) {
       await confirmPassword(account!.email,current);
       const {error}=await browserAuth().auth.updateUser({email},{emailRedirectTo:window.location.origin+'/auth/callback?next='+encodeURIComponent(emailChangeReturn)});
       if(error)throw error;
-      form.reset();const updated=await readAccount();if(updated)setAccount(updated);
+      form.reset();setOpen(null);emailButton.current?.focus();
+      const updated=await readAccount();if(updated)setAccount(updated);
       setEmailNotice({done:['Almost done. Open the confirmation email to finish. Your email changes only after you confirm.','بقيت خطوة. افتح رسالة التأكيد لإكمال التغيير. لن يتغير بريدك إلا بعد التأكيد.']});
     } catch(error) {setEmailNotice(failure(error))}
     finally {setBusy(false)}
   }
 
   const show=(notice:Notice)=>notice&&('code' in notice?<div className="notice error" role="alert">{message(notice.code,t)}</div>:<div className="notice" role="status">{t(...notice.done)}</div>);
+  // Both forms stay closed until asked for, and only one is open at a time.
+  function toggle(form:Exclude<Open,null>) {
+    setPasswordNotice(null);setEmailNotice(null);
+    setOpen(current=>current===form?null:form);
+  }
+  // Cancel discards what was typed and hands focus back to the button that opened the form.
+  function cancel() {
+    const trigger=open==='password'?passwordButton.current:emailButton.current;
+    setPasswordNotice(null);setEmailNotice(null);setOpen(null);
+    trigger?.focus();
+  }
   if(!account)return <p className="muted" role="status">{t('Loading your account…','جارٍ تحميل حسابك…')}</p>;
+  // A success message outlives its closed form; an error stays inside the open one.
+  const done=(notice:Notice)=>notice&&'done' in notice?show(notice):null;
   return <>
     <div><span className="muted" style={{fontSize:14}}>{t('Email','البريد الإلكتروني')}</span><p><bdi dir="ltr">{account.email}</bdi></p>
       {linkResult&&<p className={'notice'+(linkResult==='expired'?' error':'')} role={linkResult==='expired'?'alert':'status'}>{emailChangeText(linkResult,t,true)}</p>}
       {account.pending&&linkResult!=='changed'&&<p className="notice" role="status">{t('Waiting for confirmation of ','بانتظار تأكيد ')}<bdi dir="ltr">{account.pending}</bdi>{t('. Check both inboxes.','. تحقق من البريدين.')}</p>}</div>
     {!account.password?<p className="muted">{t('You sign in with Google, so your email and password are managed in your Google account.','تسجّل الدخول عبر جوجل، لذا يُدار بريدك وكلمة مرورك من حسابك في جوجل.')}</p>:<>
-      <form onSubmit={changePassword} className="stack" aria-labelledby="change-password">
+      <div className="flex-row">
+        <button type="button" ref={passwordButton} className="btn outline" aria-expanded={open==='password'} aria-controls="change-password-form" onClick={()=>toggle('password')}><KeyRound size={16} aria-hidden="true"/>{t('Change password','تغيير كلمة المرور')}</button>
+        <button type="button" ref={emailButton} className="btn outline" aria-expanded={open==='email'} aria-controls="change-email-form" onClick={()=>toggle('email')}><Mail size={16} aria-hidden="true"/>{t('Change email','تغيير البريد الإلكتروني')}</button>
+      </div>
+      {!open&&(done(passwordNotice)||done(emailNotice))}
+      {open==='password'&&<form id="change-password-form" onSubmit={changePassword} className="stack" aria-labelledby="change-password">
         <h3 id="change-password">{t('Change password','تغيير كلمة المرور')}</h3>
         <input type="email" name="username" autoComplete="username" value={account.email} readOnly hidden/>
         <div className="form-grid">
-          <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128}/></label>
+          <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128} autoFocus/></label>
           <span/>
           <label className="field">{t('New password','كلمة المرور الجديدة')}<input name="next" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t('At least 8 characters.','8 أحرف على الأقل.')}</span></label>
           <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<input name="confirm" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128}/></label>
         </div>
         {show(passwordNotice)}
-        <button className="btn outline" disabled={busy} style={{justifySelf:'start'}}>{t('Change password','تغيير كلمة المرور')}</button>
-      </form>
-      <form onSubmit={changeEmail} className="stack" aria-labelledby="change-email">
+        <div className="flex-row"><button className="btn" disabled={busy}>{t('Save password','حفظ كلمة المرور')}</button><button type="button" className="btn outline" disabled={busy} onClick={cancel}>{t('Cancel','إلغاء')}</button></div>
+      </form>}
+      {open==='email'&&<form id="change-email-form" onSubmit={changeEmail} className="stack" aria-labelledby="change-email">
         <h3 id="change-email">{t('Change email','تغيير البريد الإلكتروني')}</h3>
         <div className="form-grid">
-          <label className="field">{t('New email','البريد الإلكتروني الجديد')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254}/></label>
+          <label className="field">{t('New email','البريد الإلكتروني الجديد')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254} autoFocus/></label>
           <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128}/></label>
         </div>
         {show(emailNotice)}
-        <button className="btn outline" disabled={busy} style={{justifySelf:'start'}}>{t('Send confirmation','إرسال رسالة التأكيد')}</button>
-      </form>
+        <div className="flex-row"><button className="btn" disabled={busy}>{t('Send confirmation','إرسال رسالة التأكيد')}</button><button type="button" className="btn outline" disabled={busy} onClick={cancel}>{t('Cancel','إلغاء')}</button></div>
+      </form>}
     </>}
   </>;
 }

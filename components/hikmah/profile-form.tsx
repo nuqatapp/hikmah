@@ -4,9 +4,9 @@ import {useState} from 'react';
 import {AvatarCropper} from './avatar-cropper';
 import {api,avatar,gameErrorText,type Profile,type Props} from './shared';
 
-// Photo, display name and username. Lives in Settings; My journey links here.
+// Photo and display name, the single public name. Lives in Settings; My journey links here.
 export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profile:Profile}) {
-  const [name,setName]=useState(profile.name||''),[username,setUsername]=useState(profile.username||'');
+  const [name,setName]=useState(profile.name||'');
   const [uploaded,setUploaded]=useState<string|null>(null),[busy,setBusy]=useState(false);
   // The chosen file never leaves the device: only the cropped square is uploaded.
   const [picked,setPicked]=useState<File|null>(null);
@@ -16,7 +16,9 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
   async function save(event:React.FormEvent) {
     event.preventDefault();setBusy(true);setNotice(null);
     try {
-      await api('profile',{name,username,locale:profile.locale});
+      // The stored username is sent back untouched so a backend older than
+      // 2026-12-02-one-name, which still writes that column, does not blank it.
+      await api('profile',{name,username:profile.username||'',locale:profile.locale});
       await refresh();
       setNotice({saved:['Profile saved.','تم حفظ الملف.']});
     } catch(error) {setNotice({error:(error as Error).message})}
@@ -49,7 +51,6 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
     <p className="muted">{t('Your nickname and optional photo can be seen by other players. Avoid real names, contact details and photos that identify a child.','قد يرى اللاعبون اسمك المستعار وصورتك الاختيارية. تجنب الأسماء الحقيقية وبيانات التواصل والصور التي تعرّف بالطفل.')}</p>
     <div className="form-grid">
       <label className="field">{t('Display name','الاسم الظاهر')}<input value={name} required minLength={2} maxLength={40} autoComplete="nickname" onChange={event=>setName(event.target.value)}/></label>
-      <label className="field">{t('Username (optional)','اسم المستخدم (اختياري)')}<input value={username} dir="ltr" maxLength={24} pattern="[a-z0-9_]{3,24}" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby="username-hint" title={t('3 to 24 lowercase letters, numbers or underscores','من 3 إلى 24 حرفًا لاتينيًا صغيرًا أو رقمًا أو شرطة سفلية')} onChange={event=>setUsername(event.target.value.toLowerCase())}/><span className="muted" id="username-hint" style={{fontSize:12}}>{t('3 to 24 characters: a to z, 0 to 9 and _','من 3 إلى 24 خانة: أحرف لاتينية صغيرة وأرقام و _')}</span></label>
     </div>
     {notice&&('error' in notice?<div className="notice error" role="alert">{gameErrorText(notice.error,t)}</div>:<div className="notice" role="status">{t(...notice.saved)}</div>)}
     <button type="submit" className="btn" disabled={busy} style={{justifySelf:'start'}}><Check size={16}/>{t('Save profile','حفظ الملف')}</button>
