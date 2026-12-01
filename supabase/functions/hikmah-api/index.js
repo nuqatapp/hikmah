@@ -58,6 +58,8 @@ var gameErrors = {
   image_size: ["Maximum image size is 5 MB.", "\u0627\u0644\u062D\u062F \u0627\u0644\u0623\u0642\u0635\u0649 \u0644\u062D\u062C\u0645 \u0627\u0644\u0635\u0648\u0631\u0629 5 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
   image_choice: ["Choose an image up to 5 MB.", "\u0627\u062E\u062A\u0631 \u0635\u0648\u0631\u0629 \u0628\u062D\u062C\u0645 \u0644\u0627 \u064A\u062A\u062C\u0627\u0648\u0632 5 \u0645\u064A\u063A\u0627\u0628\u0627\u064A\u062A."],
   image_format: ["Use a PNG, JPEG or WebP image.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0635\u0648\u0631\u0629 \u0628\u0635\u064A\u063A\u0629 PNG \u0623\u0648 JPEG \u0623\u0648 WebP."],
+  image_dimensions: ["Crop the photo to 512 by 512 pixels or smaller.", "\u0642\u0635 \u0627\u0644\u0635\u0648\u0631\u0629 \u0625\u0644\u0649 512 \u0641\u064A 512 \u0628\u0643\u0633\u0644 \u0623\u0648 \u0623\u0635\u063A\u0631."],
+  image_metadata: ["This photo could not be cleaned of hidden details. Try another one.", "\u062A\u0639\u0630\u0631 \u062A\u0646\u0638\u064A\u0641 \u0647\u0630\u0647 \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0641\u064A\u0629. \u062C\u0631\u0651\u0628 \u0635\u0648\u0631\u0629 \u0623\u062E\u0631\u0649."],
   over_request_rate_limit: ["Too many requests. Try again later.", "\u0637\u0644\u0628\u0627\u062A \u0643\u062B\u064A\u0631\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u064B\u0627."]
 };
 function gameErrorCode(message) {
@@ -2140,6 +2142,170 @@ __export(avatar_route_exports, {
   POST: () => POST2,
   dynamic: () => dynamic2
 });
+
+// lib/game/avatar-image.ts
+var AVATAR_MAX_SIDE = 512;
+var AvatarImageError = class extends Error {
+  constructor(problem) {
+    super("Avatar image rejected: " + problem);
+    this.problem = problem;
+  }
+};
+var bad = (problem = "format") => {
+  throw new AvatarImageError(problem);
+};
+var ascii = (b, at, length) => String.fromCharCode(...b.subarray(at, at + length));
+var u32be = (b, at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
+var u32le = (b, at) => (b[at + 3] << 24 | b[at + 2] << 16 | b[at + 1] << 8 | b[at]) >>> 0;
+var u24le = (b, at) => b[at] | b[at + 1] << 8 | b[at + 2] << 16;
+function join(parts) {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+var PNG_KEEP = /* @__PURE__ */ new Set(["IHDR", "PLTE", "tRNS", "IDAT", "IEND"]);
+function png(b) {
+  const parts = [b.subarray(0, 8)];
+  let at = 8, width = 0, height = 0, metadata = false, ended = false, data = false;
+  while (at + 12 <= b.length) {
+    const length = u32be(b, at), name = ascii(b, at + 4, 4), end = at + 12 + length;
+    if (end > b.length) bad();
+    if (at === 8) {
+      if (name !== "IHDR" || length !== 13) bad();
+      width = u32be(b, 16);
+      height = u32be(b, 20);
+    }
+    if (PNG_KEEP.has(name)) {
+      parts.push(b.subarray(at, end));
+      if (name === "IDAT") data = true;
+    } else metadata = true;
+    at = end;
+    if (name === "IEND") {
+      ended = true;
+      break;
+    }
+  }
+  if (!ended || !data || !width || !height) bad();
+  if (at !== b.length) metadata = true;
+  return { type: "image/png", ext: "png", width, height, parts, metadata };
+}
+function jpeg(b) {
+  const parts = [b.subarray(0, 2)];
+  let at = 2, width = 0, height = 0, metadata = false, ended = false;
+  while (at + 2 <= b.length) {
+    if (b[at] !== 255) bad();
+    const marker = b[at + 1];
+    if (marker === 255) {
+      at++;
+      continue;
+    }
+    if (marker === 217) {
+      parts.push(b.subarray(at, at + 2));
+      at += 2;
+      ended = true;
+      break;
+    }
+    if (marker === 1 || marker >= 208 && marker <= 215) {
+      parts.push(b.subarray(at, at + 2));
+      at += 2;
+      continue;
+    }
+    if (at + 4 > b.length) bad();
+    const length = b[at + 2] << 8 | b[at + 3], end = at + 2 + length;
+    if (length < 2 || end > b.length) bad();
+    const frame = marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204;
+    if (frame) {
+      if (length < 7) bad();
+      height = b[at + 5] << 8 | b[at + 6];
+      width = b[at + 7] << 8 | b[at + 8];
+    }
+    const app = marker >= 224 && marker <= 239;
+    if (marker === 254 || app && marker !== 224 && marker !== 238) metadata = true;
+    else parts.push(b.subarray(at, end));
+    at = end;
+    if (marker === 218) {
+      let scan = at;
+      while (scan + 1 < b.length && !(b[scan] === 255 && b[scan + 1] !== 0 && b[scan + 1] !== 255 && !(b[scan + 1] >= 208 && b[scan + 1] <= 215))) scan++;
+      if (scan + 1 >= b.length) bad();
+      parts.push(b.subarray(at, scan));
+      at = scan;
+    }
+  }
+  if (!ended || !width || !height) bad();
+  if (at !== b.length) metadata = true;
+  return { type: "image/jpeg", ext: "jpg", width, height, parts, metadata };
+}
+function webp(b) {
+  const chunks = [];
+  let at = 12, metadata = false;
+  const limit = Math.min(b.length, 8 + u32le(b, 4));
+  if (limit !== b.length) metadata = true;
+  while (at + 8 <= limit) {
+    const name = ascii(b, at, 4), length = u32le(b, at + 4), end = at + 8 + length;
+    if (end > limit) bad();
+    chunks.push({ name, data: b.subarray(at + 8, end) });
+    at = end + (length & 1);
+  }
+  if (chunks.some((chunk) => chunk.name === "ANIM" || chunk.name === "ANMF")) bad();
+  const keep = chunks.filter((chunk) => ["VP8X", "ALPH", "VP8 ", "VP8L"].includes(chunk.name));
+  if (keep.length !== chunks.length) metadata = true;
+  const stream = keep.find((chunk) => chunk.name === "VP8 " || chunk.name === "VP8L");
+  if (!stream || keep.filter((chunk) => chunk.name === "VP8 " || chunk.name === "VP8L").length !== 1) return bad();
+  let width = 0, height = 0;
+  const d = stream.data;
+  if (stream.name === "VP8 ") {
+    if (d.length < 10 || d[3] !== 157 || d[4] !== 1 || d[5] !== 42) bad();
+    width = (d[6] | d[7] << 8) & 16383;
+    height = (d[8] | d[9] << 8) & 16383;
+  } else {
+    if (d.length < 5 || d[0] !== 47) bad();
+    const bits = u32le(d, 1);
+    width = (bits & 16383) + 1;
+    height = (bits >>> 14 & 16383) + 1;
+  }
+  const header = keep.find((chunk) => chunk.name === "VP8X");
+  if (header) {
+    if (keep[0] !== header || header.data.length !== 10) bad();
+    if (header.data[0] & 46) metadata = true;
+    const clean = header.data.slice();
+    clean[0] &= 16;
+    header.data = clean;
+    if (u24le(clean, 4) + 1 !== width || u24le(clean, 7) + 1 !== height) bad();
+  }
+  const body = [];
+  for (const chunk of keep) {
+    const head = new Uint8Array(8);
+    for (let i = 0; i < 4; i++) head[i] = chunk.name.charCodeAt(i);
+    new DataView(head.buffer).setUint32(4, chunk.data.length, true);
+    body.push(head, chunk.data);
+    if (chunk.data.length & 1) body.push(new Uint8Array(1));
+  }
+  const riff = new Uint8Array(12);
+  riff.set([82, 73, 70, 70]);
+  riff.set([87, 69, 66, 80], 8);
+  new DataView(riff.buffer).setUint32(4, 4 + body.reduce((sum, part) => sum + part.length, 0), true);
+  return { type: "image/webp", ext: "webp", width, height, parts: [riff, ...body], metadata };
+}
+function parse(b) {
+  if (b.length >= 24 && u32be(b, 0) === 2303741511 && u32be(b, 4) === 218765834) return png(b);
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216 && b[2] === 255) return jpeg(b);
+  if (b.length >= 20 && ascii(b, 0, 4) === "RIFF" && ascii(b, 8, 4) === "WEBP") return webp(b);
+  return bad();
+}
+function sanitizeAvatar(input) {
+  const parsed = parse(input);
+  if (parsed.width > AVATAR_MAX_SIDE || parsed.height > AVATAR_MAX_SIDE) bad("dimensions");
+  const bytes = join(parsed.parts);
+  const check = parse(bytes);
+  if (check.metadata || check.width !== parsed.width || check.height !== parsed.height) bad("metadata");
+  return { bytes, type: parsed.type, ext: parsed.ext, width: parsed.width, height: parsed.height };
+}
+
+// backend/avatar-route.ts
 var dynamic2 = "force-dynamic";
 async function GET2(req) {
   try {
@@ -2162,20 +2328,15 @@ async function POST2(req) {
     if (Number(req.headers.get("content-length")) > 53e5) throw new GameError("Maximum image size is 5 MB.");
     const data = await req.formData(), f = data.get("avatar");
     if (!(f instanceof File) || f.size > 5 * 1024 * 1024) throw new GameError("Choose an image up to 5 MB.");
-    const bytes = new Uint8Array(await f.arrayBuffer());
-    let type = "", ext = "";
-    if (bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71) {
-      type = "image/png";
-      ext = "png";
-    } else if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) {
-      type = "image/jpeg";
-      ext = "jpg";
-    } else if (new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP") {
-      type = "image/webp";
-      ext = "webp";
-    } else throw new GameError("Use a PNG, JPEG or WebP image.");
-    const key = "avatars/" + crypto.randomUUID() + "." + ext;
-    await bucket().put(key, bytes, { httpMetadata: { contentType: type } });
+    let image;
+    try {
+      image = sanitizeAvatar(new Uint8Array(await f.arrayBuffer()));
+    } catch (e) {
+      if (!(e instanceof AvatarImageError)) throw e;
+      throw new GameError(e.problem === "dimensions" ? "Crop the photo to 512 by 512 pixels or smaller." : e.problem === "metadata" ? "This photo could not be cleaned of hidden details. Try another one." : "Use a PNG, JPEG or WebP image.");
+    }
+    const key = "avatars/" + crypto.randomUUID() + "." + image.ext;
+    await bucket().put(key, image.bytes, { httpMetadata: { contentType: image.type } });
     const p = await profile(u.id);
     await run("UPDATE profiles SET avatar=? WHERE id=?", key, u.id);
     if (p?.avatar) await bucket().delete(p.avatar);
@@ -2315,7 +2476,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-11-30-invites";
+var BACKEND_VERSION = "2026-12-01-avatar-privacy";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

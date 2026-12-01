@@ -42,6 +42,7 @@ jobs:
       - run: node tests/game-transport.mjs
       - run: node tests/backend-proxy.mjs
       - run: node tests/monitoring-scrub.mjs
+      - run: node tests/avatar-privacy.mjs
       - run: pnpm run build:backend
       - run: node tests/postgres-admin.mjs
         env:

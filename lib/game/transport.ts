@@ -6,6 +6,7 @@ const clientErrors=[
  ['The game service is temporarily unavailable. Please try again.','خدمة اللعبة غير متاحة مؤقتًا. حاول مرة أخرى.'],
  ['Could not reach the game. Check your connection and try again.','تعذر الاتصال باللعبة. تحقق من اتصالك وحاول مرة أخرى.'],
  ['Could not complete the request. Please try again.','تعذر تنفيذ الطلب. حاول مرة أخرى.'],
+ ['Choose a photo up to 25 MB.','اختر صورة بحجم لا يتجاوز 25 ميغابايت.'],
 ] as const;
 
 // Stored errors must follow a later language switch without resending a game move.

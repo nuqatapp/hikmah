@@ -15,8 +15,11 @@ db.exec('ALTER TABLE profiles ADD COLUMN auth_user_id TEXT;CREATE TABLE auth_use
 const migration=readFileSync('supabase/migrations/20261113084133_privacy_account_lifecycle.sql','utf8');
 db.exec(migration.replace(/hikmah\./g,'').replace(/auth\.users/g,'auth_users').split('\n').filter(x=>!/^\s*(ALTER TABLE|GRANT|REVOKE|CREATE POLICY)/.test(x)).join('\n'));
 class Statement{constructor(query,args=[]){this.query=query;this.args=args}bind(...args){return new Statement(this.query,args)}async first(){return db.prepare(this.query).get(...this.args)||null}async all(){return {results:db.prepare(this.query).all(...this.args)}}async run(){return {meta:db.prepare(this.query).run(...this.args)}}}
+// Avatar files live in memory for the life of the preview.
+const files=new Map();
+globalThis.__localBucket={get:async key=>files.has(key)?{body:files.get(key).bytes,httpMetadata:{contentType:files.get(key).type}}:null,put:async(key,bytes,options)=>{files.set(key,{bytes:Buffer.from(bytes),type:options.httpMetadata.contentType})},delete:async key=>{files.delete(key)}};
 globalThis.__localDb={prepare:q=>new Statement(q),batch:async statements=>{const out=[];for(const statement of statements)out.push(await statement.run());return out}};
-await build({stdin:{contents:`export * as game from './backend/game-route';export {NextRequest} from './backend/http';export {actorContext} from './lib/game/actor';export {init,ensureProfile,run} from './lib/game/service';`,resolveDir:process.cwd()},outfile:'.sites-runtime/local-backend.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'local-database',setup(b){b.onResolve({filter:/^@\/db\/raw$/},()=>({path:'db',namespace:'local'}));b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export function database(){return globalThis.__localDb} export function bucket(){throw new Error("No avatar files in this disposable fixture")}' }));}}]});
+await build({stdin:{contents:`export * as game from './backend/game-route';export * as avatar from './backend/avatar-route';export {NextRequest} from './backend/http';export {actorContext} from './lib/game/actor';export {init,ensureProfile,run} from './lib/game/service';`,resolveDir:process.cwd()},outfile:'.sites-runtime/local-backend.mjs',bundle:true,platform:'node',format:'esm',plugins:[{name:'local-database',setup(b){b.onResolve({filter:/^@\/db\/raw$/},()=>({path:'db',namespace:'local'}));b.onLoad({filter:/.*/,namespace:'local'},()=>({contents:'export function database(){return globalThis.__localDb} export function bucket(){return globalThis.__localBucket}' }));}}]});
 const backend=await import(pathToFileURL(resolve('.sites-runtime/local-backend.mjs')).href);await backend.init();
 const users=new Map();const password='Local-audit-password-2026';
 for(const [index,name] of ['Alice','Bob','Charlie'].entries()){
@@ -61,9 +64,9 @@ const server=createServer(async(request,response)=>{
   if(url.pathname.startsWith('/auth/')){response.statusCode=400;response.end(JSON.stringify({message:'Only the disposable fixture accounts can sign in. No emails are sent.'}));return}
   if(request.headers['x-hikmah-server-token']!=='a'.repeat(64)){response.statusCode=401;response.end('{}');return}
   const actor=JSON.parse(decodeURIComponent(request.headers['x-hikmah-actor']||''));
-  const method=url.searchParams.get('method');url.searchParams.delete('resource');url.searchParams.delete('method');
-  const headers=new Headers();if(bytes.length){headers.set('Content-Type','application/json');headers.set('Content-Length',String(bytes.length))}
-  const result=await backend.actorContext.run(actor,()=>backend.game[method](new backend.NextRequest(url,{method,headers,body:bytes.length?bytes:undefined})));
+  const method=url.searchParams.get('method'),resource=url.searchParams.get('resource')==='avatar'?'avatar':'game';url.searchParams.delete('resource');url.searchParams.delete('method');
+  const headers=new Headers();if(bytes.length){headers.set('Content-Type',request.headers['content-type']||'application/json');headers.set('Content-Length',String(bytes.length))}
+  const result=await backend.actorContext.run(actor,()=>backend[resource][method](new backend.NextRequest(url,{method,headers,body:bytes.length?bytes:undefined})));
   response.statusCode=result.status;for(const [key,value] of result.headers)response.setHeader(key,value);response.end(Buffer.from(await result.arrayBuffer()));
  }catch(error){response.statusCode=500;response.end(JSON.stringify({error:error.message}));console.error('Local fixture error:',error.message)}
 });
