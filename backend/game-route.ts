@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from './http';
-import {init,identity,dashboard,createRoom,joinRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
+import {init,identity,dashboard,createRoom,joinRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,passRound,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
 import {type Kind,type Locale,normalize,nameKey} from '@/lib/game/rules';
 import {healthSummary} from './health';
 import {accountConsent,requireAccountConsent,acceptAccountConsent,exportAccountData,requestAccountErasure} from '@/lib/game/privacy';
@@ -31,6 +31,7 @@ export async function POST(req:NextRequest){try{const origin=req.headers.get('or
  case 'leave':await leaveRoom(String(b.id),u.id);break;
  case 'answer':return json({...await submit(String(b.id),String(b.roundId),b.answer,u),state:await roomState(String(b.id),u)});
  case 'skip':return json({...await submit(String(b.id),String(b.roundId),null,u,true),state:await roomState(String(b.id),u)});
+ case 'pass':return json({...await passRound(String(b.id),String(b.roundId),u),state:await roomState(String(b.id),u)});
  case 'next':await advance(String(b.id),u.id,true);return json({ok:true,state:await roomState(String(b.id),u)});
  case 'profile':{const a=await requireAccount();const name=String(b.name||'').trim();if(name.length<2||name.length>40)throw new GameError('Display name must be 2 to 40 characters.');/* The display name is the only public name. profiles.username is kept as stored and no longer read or written. */if(await nameTaken(name,a.id))throw new GameError('Display name already used.');await run("UPDATE profiles SET name=?,name_key=?,country='',city='',age_group='',locale=? WHERE id=?",name,nameKey(name),b.locale==='ar'?'ar':'en',a.id);return json({profile:await profile(a.id)});}
  case 'report':{const a=await requireAccount();const message=String(b.message||'').trim();if(message.length<5||message.length>1000)throw new GameError('Describe the issue in 5 to 1,000 characters.');if(!await one('SELECT id FROM content WHERE id=?',b.contentId))throw new GameError('Puzzle not found.');if(await one('SELECT id FROM reports WHERE user=? AND content_id=? AND created_at>?',a.id,b.contentId,Date.now()-60000))throw new GameError('This report was already sent.');await run('INSERT INTO reports(id,user,content_id,message,created_at) VALUES(?,?,?,?,?)',crypto.randomUUID(),a.id,b.contentId,message,Date.now());break;}

@@ -13,8 +13,8 @@ export function HowToPlay({t,className='back-link'}:{t:Props['t'];className?:str
         <DialogTitle>{t('How to play','طريقة اللعب')}</DialogTitle>
         <DialogDescription>{t('Solo: 10 puzzles at your own pace. Multiplayer: 5 rounds, identical puzzles, first correct solution wins each round. Most round wins takes the match. Equal scores are a draw.','فردي: 10 ألغاز على مهلك. متعدد اللاعبين: 5 جولات وألغاز متطابقة. أول حل صحيح يفوز بالجولة، والأكثر فوزًا بالجولات يفوز بالمباراة. النقاط المتساوية تعني التعادل.')}</DialogDescription>
       </DialogHeader>
-      <p className="muted">{t('Multiplayer round limits: 45 seconds for Multiple Choice, 90 for Missing Letters and 180 for Cryptogram. Incorrect quiz answers end your attempt for that round. Unsolved rounds award no points.','حد الجولة: 45 ثانية للاختيار المتعدد، و90 للحروف الناقصة، و180 للشفرة. إجابة الاختيار المتعدد الخاطئة تنهي محاولتك في الجولة. الجولة التي لا يحلها أحد لا تمنح نقاطًا.')}</p>
-      <p className="muted">{t('Returning players reconnect to the current round. An absent host is replaced after 45 seconds.','يعود اللاعب إلى الجولة الحالية عند إعادة الاتصال. يتم استبدال المضيف الغائب بعد 45 ثانية.')}</p>
+      <p className="muted">{t('Round timers with friends: 45 seconds for Multiple Choice, 90 for Missing Letters and 180 for Cryptogram. A round ends when the timer runs out, or sooner if someone solves it, everyone is out of tries, or everyone skips it. An unsolved round gives no points and shows the answer.','مؤقت الجولة مع الأصدقاء: 45 ثانية للاختيار المتعدد، و90 للحروف الناقصة، و180 للشفرة. تنتهي الجولة بانتهاء الوقت، أو قبله إذا حلّها أحد أو نفدت محاولات الجميع أو تخطّاها الجميع. الجولة التي لا تُحل لا تمنح نقاطًا وتظهر إجابتها.')}</p>
+      <p className="muted">{t('Tables seat 2 to 5 players. A player who leaves, or whose connection is lost for 30 seconds, is out of the match. If only one player remains, the match ends and that player wins.','الطاولة تتسع من لاعبين إلى 5. من يغادر، أو ينقطع اتصاله 30 ثانية، يخرج من المباراة. إذا بقي لاعب واحد تنتهي المباراة ويفوز.')}</p>
     </DialogContent>
   </Dialog>;
 }

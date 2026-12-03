@@ -38,7 +38,7 @@ export function Lobby({t,locale,signed,questionLocale,puzzleLanguage,changePuzzl
      <dl className="invite-facts">
       <div><dt>{t('Game','اللعبة')}</dt><dd>{title(found.kind,locale)}</dd></div>
       <div><dt>{t('Puzzle language','لغة الألغاز')}</dt><dd>{found.locale==='en'?'English':'العربية'}</dd></div>
-      <div><dt>{t('Players','اللاعبون')}</dt><dd>{found.players} / 8</dd></div>
+      <div><dt>{t('Players','اللاعبون')}</dt><dd>{found.players} / 5</dd></div>
       <div><dt>{t('Room code','رمز الغرفة')}</dt><dd dir="ltr">{found.code}</dd></div>
      </dl>
      {found.state==='started'?<p className="notice" role="status">{t('This match has already started. Ask your friend to create a new room.','بدأت هذه المباراة بالفعل. اطلب من صديقك إنشاء غرفة جديدة.')}</p>
