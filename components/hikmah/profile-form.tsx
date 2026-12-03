@@ -16,9 +16,7 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
   async function save(event:React.FormEvent) {
     event.preventDefault();setBusy(true);setNotice(null);
     try {
-      // The stored username is sent back untouched so a backend older than
-      // 2026-12-02-one-name, which still writes that column, does not blank it.
-      await api('profile',{name,username:profile.username||'',locale:profile.locale});
+      await api('profile',{name,locale:profile.locale});
       await refresh();
       setNotice({saved:['Profile saved.','تم حفظ الملف.']});
     } catch(error) {setNotice({error:(error as Error).message})}

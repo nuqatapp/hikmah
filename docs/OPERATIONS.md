@@ -98,7 +98,7 @@ The service-role key is used only in that shell. Do not add it to Netlify or com
 
 No database change. The display name is the only public name. `profiles.username` stays in the database with its stored values, and the backend no longer reads or writes it: it is gone from the profile form, the player card, the room-player response and the admin player list. A player's own data export still includes the stored value.
 
-Either release order is safe. Until the backend is updated, the new frontend sends the stored username back unchanged when a profile is saved, so the older backend does not blank it. Remove that pass-through from `components/hikmah/profile-form.tsx` once the backend release is confirmed.
+The backend release went live on 3 December 2026, so the profile form no longer sends a username at all.
 
 ## Signup protection rollout
 
