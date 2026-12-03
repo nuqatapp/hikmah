@@ -100,6 +100,10 @@ No database change. The display name is the only public name. `profiles.username
 
 The backend release went live on 3 December 2026, so the profile form no longer sends a username at all.
 
+## Repeat guess (`2026-12-03-repeat-guess`)
+
+No database change. In Missing Letters and Cryptogram a wrong guess is stored in `attempts.answer` as `<count>:<what was guessed>`, so the identical answer sent again costs nothing. Older rows hold the count alone and read the same way. After a rollback to an earlier backend, a round in progress with a new-style row would read as zero guesses used; finished rounds are unaffected.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

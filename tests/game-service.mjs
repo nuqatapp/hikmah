@@ -100,8 +100,27 @@ await s.leaveRoom(replacement.id,guest.id);
 const word=await s.createRoom('letters','en','solo',guest);
 const wordRound=(await s.roomState(word.id,guest)).round;
 clock+=26*86400_000;
-for(const left of [2,1,0])assert.equal((await s.submit(word.id,wordRound.id,'!',guest)).guessesLeft,left);
+// A wrong guess costs one life; the identical answer sent again (double tap, retry after reload) costs nothing.
+const first=await s.submit(word.id,wordRound.id,'!',guest);assert.equal(first.guessesLeft,2);assert.equal(first.repeated,undefined);
+for(let i=0;i<3;i++){const again=await s.submit(word.id,wordRound.id,' ! ',guest);assert.deepEqual(again,{correct:false,guessesLeft:2,repeated:true});}
+assert.equal((await s.roomState(word.id,guest)).round.guessesLeft,2);
+assert.equal((await s.submit(word.id,wordRound.id,'?',guest)).guessesLeft,1);
+// Going back to an earlier wrong answer is a new guess: only an immediate repeat is free.
+assert.equal((await s.roomState(word.id,guest)).round.endedAt,null);
+assert.equal((await s.submit(word.id,wordRound.id,'!',guest)).guessesLeft,0);
 assert.equal((await s.roomState(word.id,guest)).round.outcome,'incorrect');
 assert.equal((await s.one('SELECT elapsed FROM attempts WHERE round=?',wordRound.id)).elapsed,2147483647);
-console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','timeout','host recovery','skip charging','fresh migration']}));
+// Cryptogram: same mapping twice is one guess, whatever the key order or letter case.
+const code=await s.createRoom('cryptogram','en','solo',guest);
+const codeRound=(await s.roomState(code.id,guest)).round;
+assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'b'},guest)).guessesLeft,2);
+assert.deepEqual(await s.submit(code.id,codeRound.id,{2:'B',1:'A'},guest),{correct:false,guessesLeft:2,repeated:true});
+assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,1);
+// A row written before this rule holds the count alone and still reads as that many guesses.
+await s.run("UPDATE attempts SET answer='2' WHERE round=?",codeRound.id);
+assert.equal((await s.roomState(code.id,guest)).round.guessesLeft,1);
+assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,0);
+assert.equal((await s.roomState(code.id,guest)).round.outcome,'incorrect');
+await s.leaveRoom(code.id,guest.id);
+console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','timeout','host recovery','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}
