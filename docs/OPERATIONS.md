@@ -116,6 +116,10 @@ No database change. A player who leaves a multiplayer match before it finishes k
 
 Match wins are counted when read, so matches already played are re-counted under this rule as soon as the backend is live. A past match won by someone who left early no longer counts for them.
 
+## Remove photo (`2026-12-03-remove-photo`)
+
+No database change. Settings has a Remove photo button: the avatar upload endpoint accepts `remove=1`, clears `profiles.avatar` and deletes the stored file once the change commits. Against an older backend the button answers with the "Choose an image" message and changes nothing, so deploy the backend before or with the frontend.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

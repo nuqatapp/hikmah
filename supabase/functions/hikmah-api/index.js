@@ -2345,6 +2345,12 @@ async function POST2(req) {
     await requireAccountConsent(u);
     if (Number(req.headers.get("content-length")) > 53e5) throw new GameError("Maximum image size is 5 MB.");
     const data = await req.formData(), f = data.get("avatar");
+    if (data.get("remove") === "1") {
+      const old = await profile(u.id);
+      await run("UPDATE profiles SET avatar=NULL WHERE id=?", u.id);
+      if (old?.avatar) await bucket().delete(old.avatar);
+      return NextResponse.json({ avatar: null });
+    }
     if (!(f instanceof File) || f.size > 5 * 1024 * 1024) throw new GameError("Choose an image up to 5 MB.");
     let image;
     try {
@@ -2494,7 +2500,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-03-leaver-forfeit";
+var BACKEND_VERSION = "2026-12-03-remove-photo";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
