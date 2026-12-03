@@ -40,7 +40,7 @@ function contentRow(r:any):Content{return {...r,difficulty:asDifficulty(r.diffic
 export const MAX_OPEN_GAMES=20;
 export const MAX_PLAYERS=5;
 // How long a player's screen may stay silent during a match before they count as having left.
-export const AWAY_MS=30_000;
+export const AWAY_MS=120_000;
 const PASS='pass';
 const passed=(attempt:{correct:unknown;answer:unknown}|null|undefined)=>!!attempt&&!Number(attempt.correct)&&(attempt.answer===PASS||String(attempt.answer).endsWith(':'+PASS));
 // True when this player can do nothing more in the round.
@@ -69,7 +69,7 @@ export async function joinRoom(code:string,u:Awaited<ReturnType<typeof identity>
 export async function inviteInfo(code:string,u:Awaited<ReturnType<typeof identity>>){if(!u.signed)throw new GameError('Sign in to join a room.',401);const r=await one("SELECT r.id,r.code,r.kind,r.locale,r.status,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players,EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND m.left_at IS NULL) AS member FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.code=? AND r.mode='multi'",u.id,tidyCode(code).toUpperCase());if(!r)throw new GameError('Room not found.',404);const member=!!r.member;return {id:member?r.id:null,code:r.code,kind:r.kind,locale:r.locale,hostName:r.host_name,players:r.players,member,state:member&&['waiting','active'].includes(r.status)?'member':r.status!=='waiting'?'started':r.players>=MAX_PLAYERS?'full':'open'};}
 async function memberRoom(id:string,user:string){const r=await one('SELECT r.*,m.left_at AS member_left FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=?',id,user);
  // Someone who was at this table and is not any more gets told why, instead of being asked to join.
- if(r?.member_left&&r.mode==='multi')throw new GameError('You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.',403);
+ if(r?.member_left&&r.mode==='multi')throw new GameError('You are no longer in this match. Players who leave, or lose their connection for 2 minutes, are out.',403);
  if(!r||r.member_left)throw new GameError('Join this room to continue.',403);return r;}
 export async function startRoom(id:string,user:string){const r=await memberRoom(id,user);if(r.host!==user)throw new GameError('Only the host can start the match.',403);if((await one('SELECT COUNT(*) AS n FROM members WHERE room=? AND left_at IS NULL',id)).n<2)throw new GameError('At least two players are needed.');const t=now()+3000;await batch([["UPDATE rooms SET status='active',round=1,updated_at=? WHERE id=? AND status='waiting'",[now(),id]],["UPDATE rounds SET started_at=? WHERE room=? AND number=1 AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='active')",[t,id,id]]]);}
 export async function leaveRoom(id:string,user:string){await memberRoom(id,user);await removeMember(id,user,now());}
@@ -94,7 +94,7 @@ export async function advance(id:string,user:string,manual=false){const r=await 
  if(r.status!=='active')return;
  let rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd?.started_at)return;
  if(r.mode==='multi'){
-  // Someone whose screen has been silent for 30 seconds of play has left the match. Whoever is still here notices.
+  // Someone whose screen has been silent for two minutes of play has left the match. Whoever is still here notices.
   if(t>=rd.started_at){
    const gone=await many('SELECT user FROM members WHERE room=? AND left_at IS NULL AND user!=? AND last_seen<?',id,user,t-AWAY_MS);
    for(const member of gone)await removeMember(id,member.user,t);

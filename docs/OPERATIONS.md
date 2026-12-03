@@ -144,6 +144,10 @@ Order: apply the migration first, then deploy the backend. The earlier backend i
 
 The estimate is rough. A short rare word reads as easy and a long common one as hard. Correct levels in `/admin` as you notice them; once puzzles have enough attempts the level can be measured from how often they are solved.
 
+## Two minutes to reconnect (`2026-12-04-away-two-minutes`)
+
+No database change. The 30 second rule from `2026-12-04-match-rules` was too tight for phones, which stop polling when the screen locks or another app is opened. A player whose screen has been silent is now removed after **2 minutes** of play. Once a player has been silent for 10 seconds, everyone at the table sees who it is and a countdown to their removal. Nobody, host included, can put another player out: removal is automatic only.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

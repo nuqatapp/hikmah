@@ -163,15 +163,27 @@ async function wait(m,ms,...players){for(let left=ms;left>0;left-=Math.min(left,
  const timed=await s.one('SELECT * FROM rounds WHERE id=?',third.rd.id);
  assert.equal(timed.outcome,'timeout');assert.equal(timed.ended_at,timed.started_at+90000,'stamped at the deadline, not at the late poll');
  assert.equal((await s.roomState(m.id,a)).round.number,4,'and the next round has already begun');
- // Disconnected: a screen silent for 30 seconds of play has left. With one player remaining the match is over.
- await wait(m,20000,a);
- assert.equal((await s.roomState(m.id,a)).room.status,'active','20 seconds of silence is not enough');
- await wait(m,20000,a);
+ // Disconnected: a screen silent for two minutes of play has left. With one player remaining the match is over.
+ // Nobody can put another player out: there is no such action, for the host or anyone else.
+ assert.equal(typeof s.removeAway,'undefined');
+ await wait(m,100000,a);
+ assert.equal((await s.roomState(m.id,a)).room.status,'active','100 seconds of silence is not enough');
+ assert.equal((await s.roomState(m.id,a)).room.awayMs,120000);
+ await wait(m,25000,a);
  const alone=await s.roomState(m.id,a);
  assert.equal(alone.room.status,'finished');assert.equal(alone.room.forfeit,true);
  assert.deepEqual(alone.players.map(p=>[p.name,p.forfeited]),[['Alice',false],['Bob',true]]);
  await assert.rejects(()=>s.roomState(m.id,b),error=>error.status===403);
  await s.leaveRoom(m.id,a.id);
+}
+{
+ // Three at the table and one goes silent: after two minutes that player is out and the other two play on.
+ const three=await begin('cryptogram',a,b,c);
+ await wait(three,100000,a,c);
+ let st=await s.roomState(three.id,c);assert.deepEqual(st.players.map(p=>!!p.left_at),[false,false,false]);
+ await wait(three,25000,a,c);
+ st=await s.roomState(three.id,c);assert.equal(st.room.status,'active');assert.deepEqual(st.players.filter(p=>p.left_at).map(p=>p.name),['Bob']);
+ await s.leaveRoom(three.id,c.id);await s.leaveRoom(three.id,a.id);
 }
 {
  // Quiz: a pass counts as that player's answer. Passing is for matches only.
@@ -215,8 +227,8 @@ assert.equal((await s.roomState(wrong.id,a)).round.submittedChoice,wrongIndex);
 assert.equal((await s.roomState(wrong.id,b)).round.submittedChoice,null);
 assert.equal((await s.roomState(wrong.id,a)).round.correctChoice,null);
 await assert.rejects(()=>s.submit(wrong.id,rd.id,Number(snap.answer),a),/already answered/);await wait(wrong,50000,a,b);st=await s.roomState(wrong.id,b);assert.equal(st.history[0].outcome,'timeout');assert.equal((await s.one('SELECT ended_at-started_at AS ran FROM rounds WHERE id=?',rd.id)).ran,45000);if(st.round.number===1){assert.equal(st.round.correctChoice,Number(snap.answer));await nextRound(wrong,a,b);}st=await s.roomState(wrong.id,b);assert.equal(st.round.number,2);
-// The host's screen goes silent: after 30 seconds they are out, the remaining player becomes host and takes the match.
-await wait(wrong,40000,b);st=await s.roomState(wrong.id,b);assert.equal(st.room.host,s.publicId(wrong.id,b.id),'host failover');assert.equal(st.room.status,'finished');assert.equal(st.room.forfeit,true);await s.leaveRoom(wrong.id,b.id);
+// The host's screen goes silent: after two minutes they are out, the remaining player becomes host and takes the match.
+await wait(wrong,125000,b);st=await s.roomState(wrong.id,b);assert.equal(st.room.host,s.publicId(wrong.id,b.id),'host failover');assert.equal(st.room.status,'finished');assert.equal(st.room.forfeit,true);await s.leaveRoom(wrong.id,b.id);
 // Skip charging is atomic and cannot repeat.
 const skip=await s.createRoom('letters','en','solo',b);st=await s.roomState(skip.id,b);let balance=(await s.profile(b.id)).balance;await s.submit(skip.id,st.round.id,null,b,true);await s.submit(skip.id,st.round.id,null,b,true);assert.equal((await s.profile(b.id)).balance,balance-5);await s.leaveRoom(skip.id,b.id);
 // Guest play works without a wallet and cannot access someone else's game.
@@ -261,5 +273,5 @@ assert.equal((await s.roomState(code.id,guest)).round.guessesLeft,1);
 assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,0);
 assert.equal((await s.roomState(code.id,guest)).round.outcome,'incorrect');
 await s.leaveRoom(code.id,guest.id);
-console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','30 second disconnect','five-player cap','easy to hard dealing','timeout','host recovery','skip charging','fresh migration']}));
+console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','two minute disconnect','five-player cap','easy to hard dealing','timeout','host recovery','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}

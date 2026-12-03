@@ -60,7 +60,7 @@ var gameErrors = {
   image_format: ["Use a PNG, JPEG or WebP image.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0635\u0648\u0631\u0629 \u0628\u0635\u064A\u063A\u0629 PNG \u0623\u0648 JPEG \u0623\u0648 WebP."],
   image_dimensions: ["Crop the photo to 512 by 512 pixels or smaller.", "\u0642\u0635 \u0627\u0644\u0635\u0648\u0631\u0629 \u0625\u0644\u0649 512 \u0641\u064A 512 \u0628\u0643\u0633\u0644 \u0623\u0648 \u0623\u0635\u063A\u0631."],
   image_metadata: ["This photo could not be cleaned of hidden details. Try another one.", "\u062A\u0639\u0630\u0631 \u062A\u0646\u0638\u064A\u0641 \u0647\u0630\u0647 \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0641\u064A\u0629. \u062C\u0631\u0651\u0628 \u0635\u0648\u0631\u0629 \u0623\u062E\u0631\u0649."],
-  match_left: ["You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.", "\u0644\u0645 \u062A\u0639\u062F \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629. \u0645\u0646 \u064A\u063A\u0627\u062F\u0631\u060C \u0623\u0648 \u064A\u0646\u0642\u0637\u0639 \u0627\u062A\u0635\u0627\u0644\u0647 30 \u062B\u0627\u0646\u064A\u0629\u060C \u064A\u062E\u0631\u062C \u0645\u0646\u0647\u0627."],
+  match_left: ["You are no longer in this match. Players who leave, or lose their connection for 2 minutes, are out.", "\u0644\u0645 \u062A\u0639\u062F \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629. \u0645\u0646 \u064A\u063A\u0627\u062F\u0631\u060C \u0623\u0648 \u064A\u0646\u0642\u0637\u0639 \u0627\u062A\u0635\u0627\u0644\u0647 \u062F\u0642\u064A\u0642\u062A\u064A\u0646\u060C \u064A\u062E\u0631\u062C \u0645\u0646\u0647\u0627."],
   pass_multi_only: ["Passing is for matches with friends.", "\u0627\u0644\u062A\u062E\u0637\u064A \u0627\u0644\u062C\u0645\u0627\u0639\u064A \u0644\u0644\u0639\u0628 \u0645\u0639 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621 \u0641\u0642\u0637."],
   over_request_rate_limit: ["Too many requests. Try again later.", "\u0637\u0644\u0628\u0627\u062A \u0643\u062B\u064A\u0631\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u064B\u0627."]
 };
@@ -1722,7 +1722,7 @@ function contentRow(r) {
 }
 var MAX_OPEN_GAMES = 20;
 var MAX_PLAYERS = 5;
-var AWAY_MS = 3e4;
+var AWAY_MS = 12e4;
 var PASS = "pass";
 var passed = (attempt) => !!attempt && !Number(attempt.correct) && (attempt.answer === PASS || String(attempt.answer).endsWith(":" + PASS));
 function lockedOut(kind, attempt) {
@@ -1778,7 +1778,7 @@ async function inviteInfo(code, u) {
 }
 async function memberRoom(id, user) {
   const r = await one("SELECT r.*,m.left_at AS member_left FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=?", id, user);
-  if (r?.member_left && r.mode === "multi") throw new GameError("You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.", 403);
+  if (r?.member_left && r.mode === "multi") throw new GameError("You are no longer in this match. Players who leave, or lose their connection for 2 minutes, are out.", 403);
   if (!r || r.member_left) throw new GameError("Join this room to continue.", 403);
   return r;
 }
@@ -2577,7 +2577,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-04-difficulty";
+var BACKEND_VERSION = "2026-12-04-away-two-minutes";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
