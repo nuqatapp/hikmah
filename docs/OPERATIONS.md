@@ -148,6 +148,10 @@ The estimate is rough. A short rare word reads as easy and a long common one as 
 
 No database change. The 30 second rule from `2026-12-04-match-rules` was too tight for phones, which stop polling when the screen locks or another app is opened. A player whose screen has been silent is now removed after **2 minutes** of play. Once a player has been silent for 10 seconds, everyone at the table sees who it is and a countdown to their removal. Nobody, host included, can put another player out: removal is automatic only.
 
+## Room code guessing (`2026-12-05-code-limit`)
+
+No database change. Joining by code and previewing an invitation count each wrong code per player, 30 an hour, then answer 429 with `Retry-After` until the hour turns. Only misses count, so joining real rooms is never limited. The counter lives in `site_settings` under `guard:<date>:code-miss:<hour>:<digest>`; the digest is of the account, never the id itself, and the daily maintenance run prunes the keys with the other guards.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.
