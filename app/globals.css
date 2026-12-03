@@ -113,3 +113,4 @@ legend{padding-inline:6px}
 /* On phones the scoreboard above the puzzle already shows who is winning, so the full player list moves below the puzzle. */
 @media(max-width:980px){.room-layout aside{order:2}}
 .level{font-weight:700;letter-spacing:0}
+.away-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:16px}
