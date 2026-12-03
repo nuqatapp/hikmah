@@ -86,6 +86,20 @@ try {
   assert(!JSON.stringify(data).includes(token));
   const again = await fetch(origin + '/api/game?action=dashboard', {headers: {Cookie: cookie.split(';')[0]}});
   assert.equal((await again.json()).actor.id, data.actor.id);
+  // First visit: the page itself issues the guest identity, once, and the request that issued it already uses it.
+  assert.equal(response.headers.getSetCookie().filter(value => value.startsWith('hikmah_guest=')).length, 1, 'one guest cookie per response');
+  assert.equal(cookie.split(';')[0], 'hikmah_guest=' + data.actor.id, 'the API saw the identity it was just given');
+  const firstPage = await fetch(origin + '/');
+  const pageCookie = firstPage.headers.getSetCookie().find(value => value.startsWith('hikmah_guest='));
+  assert(pageCookie && pageCookie.includes('HttpOnly') && pageCookie.includes('Secure'), 'the first page carries the guest cookie');
+  const visitor = pageCookie.split(';')[0];
+  // Calls racing straight after that first page all act as the same guest and none replaces the cookie.
+  const racing = await Promise.all(Array.from({length: 6}, () => fetch(origin + '/api/game?action=dashboard', {headers: {Cookie: visitor}})));
+  for (const call of racing) {
+    assert.equal((await call.json()).actor.id, visitor.split('=')[1]);
+    assert.equal(call.headers.getSetCookie().some(value => value.startsWith('hikmah_guest=')), false, 'an existing guest is not reissued');
+  }
+  assert.equal((await fetch(origin + '/leaderboard', {headers: {Cookie: visitor}})).headers.getSetCookie().some(value => value.startsWith('hikmah_guest=')), false);
   const before = calls;
   const blocked = await fetch(origin + '/api/game', {method: 'POST', headers: {Origin: 'https://other.example', 'Content-Type': 'application/json'}, body: JSON.stringify({action: 'create'})});
   assert.equal(blocked.status, 403);
@@ -94,7 +108,7 @@ try {
   const post = await fetch(origin + '/api/game', {method: 'POST', headers: {Origin: origin, Cookie: cookie.split(';')[0], 'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
   assert.equal(post.status, 200);
   assert.deepEqual(JSON.parse((await post.json()).payload), payload);
-  console.log('Passed: 14 Next.js pages, legal operator details, software notices, login redirect, API proxy, guest cookies, forged identity rejection, cross-origin rejection.');
+  console.log('Passed: 14 Next.js pages, legal operator details, software notices, login redirect, API proxy, guest cookies issued once with the first page, forged identity rejection, cross-origin rejection.');
 } finally {
   if (child.exitCode === null) {
     const exited = once(child, 'exit');

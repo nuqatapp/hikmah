@@ -10,6 +10,16 @@ export async function proxy(request: NextRequest) {
   const language=request.nextUrl.searchParams.get('lang');
   forwarded.set('x-hikmah-language', language==='ar'||language==='en'?language:'');
   forwarded.set('x-hikmah-path',request.nextUrl.pathname);
+  // A visitor's guest identity is issued here, with the first page, and passed on to that same request.
+  // Issued later by the game API instead, two calls racing on a first visit each made their own, so a game
+  // started with one id could be refused when the next request arrived carrying the other.
+  let guest=request.cookies.get('hikmah_guest')?.value;
+  const mintGuest=!guest||!/^g_[a-f0-9-]{36}$/.test(guest);
+  if(mintGuest){
+    guest='g_'+crypto.randomUUID();
+    request.cookies.set('hikmah_guest',guest);
+    forwarded.set('cookie',request.cookies.toString());
+  }
   let response=NextResponse.next({request:{headers:forwarded}});
   const config = authConfig();
   if (config) {
@@ -26,6 +36,7 @@ export async function proxy(request: NextRequest) {
     });
     await client.auth.getClaims();
   }
+  if(mintGuest)response.cookies.set('hikmah_guest',guest!,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:86400*30});
   response.headers.set('Content-Security-Policy',policy);
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
