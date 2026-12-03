@@ -1539,6 +1539,31 @@ import { createHash } from "node:crypto";
 
 // lib/game/rules.ts
 var ROUND_SECONDS = { mcq: 45, letters: 90, cryptogram: 180 };
+var asDifficulty = (value) => value === 1 || value === 3 ? value : Number(value) === 1 ? 1 : Number(value) === 3 ? 3 : 2;
+function estimateDifficulty(c) {
+  const letters = (text) => Array.from(text).filter((ch) => /\p{L}/u.test(ch)).length, step = (n, easy, medium) => n <= easy ? 1 : n <= medium ? 2 : 3;
+  if (c.kind === "letters") return c.locale === "ar" ? step(Array.from(c.answer).length, 3, 5) : step(Array.from(c.answer).length, 4, 6);
+  if (c.kind === "cryptogram") return c.locale === "ar" ? step(letters(c.prompt), 13, 18) : step(letters(c.prompt), 20, 27);
+  return 2;
+}
+function difficultyPlan(total) {
+  return Array.from({ length: total }, (_, i) => total <= 1 ? 1 : i < Math.ceil(total * 0.35) ? 1 : i < Math.ceil(total * 0.7) ? 2 : 3);
+}
+function dealByDifficulty(candidates, total) {
+  const left = [...candidates], dealt = [];
+  for (const want of difficultyPlan(Math.min(total, left.length))) {
+    let at = -1, gap = 9;
+    left.forEach((c, i) => {
+      const d = Math.abs(asDifficulty(c.difficulty) - want);
+      if (d < gap) {
+        gap = d;
+        at = i;
+      }
+    });
+    dealt.push(left.splice(at, 1)[0]);
+  }
+  return dealt.sort((a, b) => asDifficulty(a.difficulty) - asDifficulty(b.difficulty));
+}
 function normalize(v) {
   return v.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآ]/g, "\u0627").replace(/ى/g, "\u064A").toUpperCase().trim();
 }
@@ -1575,7 +1600,7 @@ function snapshot(c) {
   return s;
 }
 function publicPuzzle(s) {
-  const p = { id: s.id, kind: s.kind, locale: s.locale, prompt: s.prompt, choices: s.choices };
+  const p = { id: s.id, kind: s.kind, locale: s.locale, prompt: s.prompt, difficulty: asDifficulty(s.difficulty), choices: s.choices };
   if (s.kind === "letters") {
     const escaped = s.answer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const edge = "[\\p{L}\\p{M}\\p{N}]";
@@ -1639,7 +1664,7 @@ async function batch(stmts) {
 async function init() {
   if (await one("SELECT value FROM site_settings WHERE key='seed_v1'")) return;
   const c = seed_default;
-  for (let i = 0; i < c.length; i += 25) await batch(c.slice(i, i + 25).map((x) => ["INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation) VALUES(?,?,?,?,?,?,?,?)", [x.id, x.kind, x.locale, x.prompt, x.answer, JSON.stringify(x.choices), JSON.stringify(x.clues), x.explanation]]));
+  for (let i = 0; i < c.length; i += 25) await batch(c.slice(i, i + 25).map((x) => ["INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation,difficulty) VALUES(?,?,?,?,?,?,?,?,?)", [x.id, x.kind, x.locale, x.prompt, x.answer, JSON.stringify(x.choices), JSON.stringify(x.clues), x.explanation, estimateDifficulty(x)]]));
   await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");
 }
 async function nameTaken(name, except = "") {
@@ -1693,7 +1718,7 @@ async function requireAdmin() {
   return u;
 }
 function contentRow(r) {
-  return { ...r, choices: JSON.parse(r.choices), clues: JSON.parse(r.clues) };
+  return { ...r, difficulty: asDifficulty(r.difficulty), choices: JSON.parse(r.choices), clues: JSON.parse(r.clues) };
 }
 var MAX_OPEN_GAMES = 20;
 var MAX_PLAYERS = 5;
@@ -1723,7 +1748,7 @@ async function createRoom(kind, locale, mode, u) {
   const open = await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')", u.id);
   if (open.n >= MAX_OPEN_GAMES) throw new GameError("You have too many games in progress. Finish or leave one first.");
   const total = mode === "multi" ? 5 : 10;
-  const rows = await many("SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT ?", kind, locale, u.id, total);
+  const rows = dealByDifficulty(await many("SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT 150", kind, locale, u.id), total);
   if (rows.length < (mode === "multi" ? 5 : 1)) throw new GameError("Not enough puzzles in this language yet.");
   const id = uid(), code = await freeCode(), t = now();
   const q = [["INSERT INTO rooms(id,code,kind,locale,mode,host,status,round,total,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", [id, code, kind, locale, mode, u.id, mode === "solo" ? "active" : "waiting", mode === "solo" ? 1 : 0, rows.length, t, t]], ["INSERT INTO members(room,user,joined_at,last_seen) VALUES(?,?,?,?)", [id, u.id, t, t]]];
@@ -2172,8 +2197,9 @@ async function POST(req) {
         if (c.kind === "mcq" && (choices.length < 2 || choices.length > 4 || !Number.isInteger(Number(c.answer)) || Number(c.answer) < 0 || Number(c.answer) >= choices.length)) throw new GameError("Enter 2 to 4 choices and a valid correct-answer number.");
         if (c.kind === "letters" && (!c.answer || !c.prompt.toLowerCase().includes(String(c.answer).toLowerCase()) || /\s/.test(c.answer) || String(c.answer).length > 20)) throw new GameError("The missing answer must be one word present in the proverb.");
         if (c.kind === "cryptogram" && (clues.length < 1 || clues.length > 12 || clues.some((x) => !x.word || !x.hint || String(x.word).length > 40 || String(x.hint).length > 150))) throw new GameError("Add 1 to 12 valid word clues.");
-        const id = c.id || crypto.randomUUID();
-        await run("INSERT INTO content(id,kind,locale,prompt,answer,choices,clues,explanation,active) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,locale=excluded.locale,prompt=excluded.prompt,answer=excluded.answer,choices=excluded.choices,clues=excluded.clues,explanation=excluded.explanation,active=excluded.active", id, c.kind, c.locale, c.prompt.trim(), c.kind === "cryptogram" ? c.prompt.trim() : String(c.answer), JSON.stringify(choices), JSON.stringify(clues), String(c.explanation || "").slice(0, 1e3), c.active === 0 ? 0 : 1);
+        const id = c.id || crypto.randomUUID(), answer = c.kind === "cryptogram" ? c.prompt.trim() : String(c.answer);
+        const difficulty = [1, 2, 3].includes(Number(c.difficulty)) ? Number(c.difficulty) : estimateDifficulty({ kind: c.kind, locale: c.locale, prompt: c.prompt.trim(), answer });
+        await run("INSERT INTO content(id,kind,locale,prompt,answer,choices,clues,explanation,active,difficulty) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,locale=excluded.locale,prompt=excluded.prompt,answer=excluded.answer,choices=excluded.choices,clues=excluded.clues,explanation=excluded.explanation,active=excluded.active,difficulty=excluded.difficulty", id, c.kind, c.locale, c.prompt.trim(), answer, JSON.stringify(choices), JSON.stringify(clues), String(c.explanation || "").slice(0, 1e3), c.active === 0 ? 0 : 1, difficulty);
         return json({ id });
       }
       case "ban": {
@@ -2551,7 +2577,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-04-match-rules";
+var BACKEND_VERSION = "2026-12-04-difficulty";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

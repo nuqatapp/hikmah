@@ -15,6 +15,13 @@
       "when": 1789477247694,
       "tag": "0001_sad_princess_powerful",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796285983454,
+      "tag": "0002_swift_mongu",
+      "breakpoints": true
     }
   ]
 }

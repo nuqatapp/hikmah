@@ -113,6 +113,21 @@ try{
   assert.equal((await guardName('Fresh nickname')).status,200);
   await assert.rejects(sql`UPDATE hikmah.profiles SET name_key=(SELECT name_key FROM hikmah.profiles WHERE id=${admin.id}) WHERE id=${player.id}`,/profiles_name_key/,'the database itself refuses a duplicate');
 
+  // Difficulty: the migration adds the column with its range check, seeded puzzles carry an estimate,
+  // and the puzzle editor stores the administrator's level or estimates one.
+  const levels=await sql`SELECT kind,count(DISTINCT difficulty)::int AS n,min(difficulty)::int AS low,max(difficulty)::int AS high FROM hikmah.content GROUP BY kind ORDER BY kind`;
+  assert.deepEqual(levels.map(row=>[row.kind,row.low,row.high]),[['cryptogram',1,3],['letters',1,3],['mcq',2,2]]);
+  await assert.rejects(sql`UPDATE hikmah.content SET difficulty=4 WHERE id=(SELECT id FROM hikmah.content LIMIT 1)`,/content_difficulty/);
+  const levelPuzzle={kind:'letters',locale:'en',prompt:'Fortune favors the bold.',answer:'bold',choices:[],clues:[],explanation:'',active:1};
+  const saved=await request(admin,'content',{content:{...levelPuzzle,difficulty:3}});
+  assert.equal(saved.status,200);
+  const savedId=(await saved.json()).id;
+  assert.equal((await sql`SELECT difficulty FROM hikmah.content WHERE id=${savedId}`)[0].difficulty,3,'the chosen level is kept');
+  assert.equal((await request(admin,'content',{content:{...levelPuzzle,id:savedId,difficulty:0}})).status,200);
+  assert.equal((await sql`SELECT difficulty FROM hikmah.content WHERE id=${savedId}`)[0].difficulty,1,'automatic: a four-letter word is easy');
+  assert.equal((await request(player,'content',{content:levelPuzzle})).status,403);
+  await sql`DELETE FROM hikmah.content WHERE id=${savedId}`;
+
   // The public leaderboard lists verified, unsuspended accounts only.
   const board=async period=>(await (await request(guest,'leaderboard',null,{period})).json()).rows;
   await sql`INSERT INTO hikmah.profiles(id,name,created_at) VALUES ('multiplayer-test-ci-a','Integration ci-a',${Date.now()})`;

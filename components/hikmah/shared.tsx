@@ -32,4 +32,5 @@ export function PuzzleLanguagePicker({t,puzzleLanguage,changePuzzleLanguage}:Pic
   items={[['auto',t('Website language','لغة الموقع')],['en','English'],['ar','العربية']]}/>;
 }
 export function badgeName(wins:number,t:Props['t']){return wins>=50?t('Diamond','ماسي'):wins>=25?t('Platinum','بلاتيني'):wins>=10?t('Gold','ذهبي'):wins>=5?t('Silver','فضي'):wins>=1?t('Bronze','برونزي'):t('Curious mind','عقل فضولي')}
+export function difficultyName(level:unknown,t:Props['t']){return Number(level)===1?t('Easy','سهل'):Number(level)===3?t('Hard','صعب'):t('Medium','متوسط')}
 export const kinds:Kind[]=['letters','mcq','cryptogram'];
