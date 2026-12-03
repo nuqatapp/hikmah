@@ -1937,6 +1937,16 @@ async function dashboard(u) {
 
 // backend/request-guard.ts
 var LIMITS = { signup: 3, create: 12, email: 5, address: 3 };
+var CODE_MISSES = 30;
+var missCounter = (who, now2) => "guard:" + new Date(now2).toISOString().slice(0, 10) + ":code-miss:" + Math.floor(now2 / 36e5) + ":" + who;
+async function codeMissesExceeded(who, now2 = Date.now()) {
+  const row = await one("SELECT value FROM site_settings WHERE key=?", missCounter(who, now2));
+  if (Number(row?.value || 0) < CODE_MISSES) return null;
+  return Response.json({ code: "over_request_rate_limit", error: "Too many requests. Try again later." }, { status: 429, headers: { "Retry-After": String(3600 - Math.floor(now2 / 1e3) % 3600) } });
+}
+async function recordCodeMiss(who, now2 = Date.now()) {
+  await one("INSERT INTO site_settings(key,value) VALUES(?,'1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(site_settings.value AS INTEGER)+1 AS TEXT) RETURNING value", missCounter(who, now2));
+}
 async function reserveRequest(op, client, proof, now2 = Date.now()) {
   if (!client || !/^[a-f0-9]{64}$/.test(client)) return Response.json({ error: "Request verification unavailable." }, { status: 503 });
   const size = 3600, hour = Math.floor(now2 / (size * 1e3)), limit = LIMITS[op];
@@ -2577,7 +2587,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-04-away-two-minutes";
+var BACKEND_VERSION = "2026-12-05-code-limit";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2766,6 +2776,12 @@ async function route(request, meta) {
       }
       if (linked?.profile_id) actor.id = linked.profile_id;
     }
+    const lookup = resource === "game" && (operation === "join" || method === "GET" && url.searchParams.get("action") === "invite");
+    const seeker = lookup ? createHash2("sha256").update("code-miss\0" + actor.id).digest("hex") : "";
+    if (lookup) {
+      const blocked = await withDatabase(sql, () => codeMissesExceeded(seeker));
+      if (blocked) return blocked;
+    }
     url.searchParams.delete("resource");
     url.searchParams.delete("method");
     const handler = (resource === "game" ? game_route_exports : avatar_route_exports)[method];
@@ -2777,6 +2793,7 @@ async function route(request, meta) {
       }
       return handler(new NextRequest(url, { method, headers, body }));
     }));
+    if (lookup && response.status === 404) await withDatabase(sql, () => recordCodeMiss(seeker));
     if (operation === "delete" && response.ok && actor.authUserId) {
       const completed = await finishErasure(sql, actor.authUserId);
       return Response.json({ erasureRequested: true, completed }, { status: completed ? 200 : 202 });

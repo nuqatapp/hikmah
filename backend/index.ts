@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
 import {run,nameTaken} from '../lib/game/service';
-import {reserveRequest} from './request-guard';
+import {reserveRequest,codeMissesExceeded,recordCodeMiss} from './request-guard';
 import {env} from 'node:process';
 import {createConnection, withDatabase} from '../db/raw';
 import {actorContext, type Actor} from '../lib/game/actor';
@@ -119,6 +119,11 @@ async function route(request: Request, meta: RequestMeta): Promise<Response> {
       }
       if (linked?.profile_id) actor.id = linked.profile_id;
     }
+    // Joining by code and previewing an invitation are how a room code could be guessed, so wrong codes are
+    // counted per player and refused past an hourly ceiling. The key is a digest of the account, never the id itself.
+    const lookup=resource==='game'&&(operation==='join'||(method==='GET'&&url.searchParams.get('action')==='invite'));
+    const seeker=lookup?createHash('sha256').update('code-miss\0'+actor.id).digest('hex'):'';
+    if(lookup){const blocked=await withDatabase(sql,()=>codeMissesExceeded(seeker));if(blocked)return blocked;}
     url.searchParams.delete('resource'); url.searchParams.delete('method');
     const handler = (resource === 'game' ? game : avatar)[method as 'GET' | 'POST'];
     const response=await actorContext.run(actor, () => withDatabase(sql, () => {
@@ -129,6 +134,7 @@ async function route(request: Request, meta: RequestMeta): Promise<Response> {
       }
       return handler(new NextRequest(url, {method: method!, headers, body}));
     }));
+    if(lookup&&response.status===404)await withDatabase(sql,()=>recordCodeMiss(seeker));
     if(operation==='delete'&&response.ok&&actor.authUserId){
       const completed=await finishErasure(sql,actor.authUserId);
       return Response.json({erasureRequested:true,completed},{status:completed?200:202});

@@ -153,6 +153,16 @@ try{
   assert.deepEqual((await inviteResponse.json()).invite,{id:null,code:match.code,kind:'mcq',locale:'ar',hostName:'CI player',players:1,member:false,state:'open'});
   assert.equal((await request(guest,'invite',null,{code:match.code})).status,401);
   assert.equal((await request(admin,'invite',null,{code:'ZZZZZZ'})).status,404);
+  // Wrong room codes are counted per player: 30 an hour, then refused. Real rooms and other players are unaffected.
+  for(let n=0;n<28;n++)assert.equal((await request(admin,n%2?'join':'invite',n%2?{code:'ZZZZZ'+'ACDEFGHJKLMNPQRTUVWXY34679'[n%26]}:null,n%2?{}:{code:'YYYYY'+'ACDEFGHJKLMNPQRTUVWXY34679'[n%26]})).status,404);
+  assert.equal((await request(admin,'invite',null,{code:match.code})).status,200,'a real code costs nothing');
+  assert.equal((await request(admin,'join',{code:'ZZZZZZ'})).status,404,'miss 30');
+  const refused=await request(admin,'join',{code:'ZZZZZZ'});
+  assert.equal(refused.status,429);assert.equal((await refused.json()).code,'over_request_rate_limit');assert.ok(Number(refused.headers.get('retry-after'))>0);
+  assert.equal((await request(admin,'invite',null,{code:match.code})).status,429,'past the ceiling even a real code waits');
+  assert.equal((await request(player,'invite',null,{code:match.code})).status,200,'another player is unaffected');
+  assert.equal((await sql`SELECT count(*)::int AS n FROM hikmah.site_settings WHERE key LIKE ${'guard:%:code-miss:%'} AND key LIKE ${'%'+admin.id+'%'}`)[0].n,0,'the counter key does not contain the account id');
+  await sql`DELETE FROM hikmah.site_settings WHERE key LIKE ${'guard:%:code-miss:%'}`;
   const joined=await request(admin,'join',{code:match.code});
   assert.equal(joined.status,200);
   assert.equal((await joined.json()).id,match.id);
