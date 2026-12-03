@@ -24,6 +24,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='captcha')return t('Complete verification again.','أكمل التحقق مجددًا.');
  if(code==='name_taken')return t('That nickname is already taken. Choose another.','هذا الاسم المستعار مستخدم بالفعل. اختر اسمًا آخر.');
  if(code==='signup_fields')return t('Enter a nickname, email and password of at least 8 characters.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور من 8 أحرف على الأقل.');
+ if(code==='invalid_credentials')return t('Sign-in failed. Check your email and password.','تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');
+ if(code==='signin_rate')return t('Too many sign-in attempts. Wait about a minute, then try again.','محاولات دخول كثيرة. انتظر دقيقة تقريبًا ثم حاول مرة أخرى.');
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;
 }
@@ -80,7 +82,14 @@ export function AuthForm({configured, google, next, reset = false, callbackError
       const client = browserAuth();
       if (mode === 'signin') {
         const {error} = await client.auth.signInWithPassword({email, password});
-        if (error) throw new Error(t('Sign-in failed. Check your email, password and email confirmation.', 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد البريد.'));
+        if (error) {
+          // Say what actually went wrong. A request that never reached the server, or a server fault,
+          // is not the player's email or password, and telling them so sends them to reset a good password.
+          const status=(error as {status?:number}).status,reason=String((error as {code?:unknown}).code||'');
+          const unreachable=error.name==='AuthRetryableFetchError'||!status||status>=500;
+          throw Object.assign(new Error(t('Sign-in failed. Check your email and password.', 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.')),
+            {code:unreachable?'network':reason==='email_not_confirmed'?reason:status===429||reason==='over_request_rate_limit'?'signin_rate':'invalid_credentials'});
+        }
         window.location.assign(safeNext(next)); return;
       }
       if (mode === 'forgot') {
