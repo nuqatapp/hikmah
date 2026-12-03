@@ -3,7 +3,7 @@ import {database} from '@/db/raw';
 import {identity} from './actor';
 export {identity} from './actor';
 import seeds from './seed.json';
-import {snapshot,publicPuzzle,checkAnswer,solution,reward,nameKey,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
+import {snapshot,publicPuzzle,checkAnswer,solution,reward,nameKey,guessKey,wrongGuesses,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
 export class GameError extends Error{code:string;constructor(message:string,public status=400){super(message);this.code=gameErrorCode(message)}}
 const now=()=>Date.now();const uid=()=>crypto.randomUUID();
 export async function one(sql:string,...args:any[]){return database().prepare(sql).bind(...args).first<any>();}
@@ -72,7 +72,7 @@ export async function advance(id:string,user:string,manual=false){const r=await 
  if(r.round>=r.total){await run("UPDATE rooms SET status='finished',updated_at=? WHERE id=? AND round=? AND status='active'",t,id,r.round);return;}
  await batch([['UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status=\'active\'',[t,id,r.round]],['UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)',[t+(r.mode==='multi'?2000:0),id,r.round+1,id,r.round+1]]]);
 }
-export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);const players=await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins FROM members m LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY wins DESC,m.joined_at",id);let round=null;if(rd){const s=JSON.parse(rd.snapshot) as Snapshot;const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);round={id:rd.id,number:rd.number,startedAt:rd.started_at,endedAt:rd.ended_at,winner:rd.winner,outcome:rd.outcome,puzzle:publicPuzzle(s),solution:rd.ended_at?solution(s):null,explanation:rd.ended_at?s.explanation:null,submitted:!!attempt&&(r.kind==='mcq'||(!attempt.correct&&Number(attempt.answer)>=3)),guessesLeft:r.kind==='mcq'?null:Math.max(0,3-(attempt&&!attempt.correct?Number(attempt.answer)||0:0)),submittedChoice:attempt&&r.kind==='mcq'&&/^\d+$/.test(attempt.answer)?Number(attempt.answer):null,correctChoice:r.kind==='mcq'&&rd.ended_at?Number(s.answer):null,deadline:r.mode==='multi'?rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000:null};}
+export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);const players=await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins FROM members m LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY wins DESC,m.joined_at",id);let round=null;if(rd){const s=JSON.parse(rd.snapshot) as Snapshot;const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);round={id:rd.id,number:rd.number,startedAt:rd.started_at,endedAt:rd.ended_at,winner:rd.winner,outcome:rd.outcome,puzzle:publicPuzzle(s),solution:rd.ended_at?solution(s):null,explanation:rd.ended_at?s.explanation:null,submitted:!!attempt&&(r.kind==='mcq'||wrongGuesses(attempt).count>=3),guessesLeft:r.kind==='mcq'?null:Math.max(0,3-wrongGuesses(attempt).count),submittedChoice:attempt&&r.kind==='mcq'&&/^\d+$/.test(attempt.answer)?Number(attempt.answer):null,correctChoice:r.kind==='mcq'&&rd.ended_at?Number(s.answer):null,deadline:r.mode==='multi'?rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000:null};}
  return {room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:r.host,total:r.total},round,players,serverTime:now(),me:u.id,profile:u.signed?await profile(u.id):null,history:await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)};
 }
 export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<ReturnType<typeof identity>>,skip=false){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd||rd.id!==roundId||r.status!=='active')throw new GameError('The round has changed.');if(rd.ended_at)return {correct:rd.winner===u.id,closed:true};const t=now();if(!rd.started_at||t<rd.started_at)throw new GameError('The round has not started yet.');if(skip&&(r.mode!=='solo'||!u.signed))throw new GameError('Skips are available in signed-in solo play.');const s=JSON.parse(rd.snapshot) as Snapshot;
@@ -81,10 +81,13 @@ export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<R
  const correct=checkAnswer(s,answer),elapsed=Math.min(t-rd.started_at,2147483647),nonce=uid();
  if(r.kind!=='mcq'){
   const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);
-  const guesses=attempt&&!attempt.correct?Number(attempt.answer)||0:0;
+  const {count:guesses,last}=wrongGuesses(attempt);
   if(guesses>=3)throw new GameError('No guesses left this round.');
   if(!correct){
-   await run('INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at',uid(),rd.id,u.id,String(guesses+1),elapsed,t);
+   // The same wrong answer again (a double tap, a retry after a reload) is not a new guess.
+   const key=guessKey(r.kind as Kind,answer);
+   if(guesses>0&&key&&key===last)return {correct:false,guessesLeft:3-guesses,repeated:true};
+   await run('INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at',uid(),rd.id,u.id,(guesses+1)+':'+key,elapsed,t);
    if(r.mode==='solo'&&guesses===2)await run("UPDATE rounds SET ended_at=?,outcome='incorrect' WHERE id=? AND ended_at IS NULL",t,rd.id);
    return {correct:false,guessesLeft:2-guesses};
   }

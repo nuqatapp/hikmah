@@ -40,4 +40,16 @@ export function checkAnswer(s:Snapshot,answer:unknown):boolean{
  const m=answer as Record<string,unknown>;
  return Array.from(normalize(s.prompt)).every(c=>!s.codes?.[c]||(typeof m[s.codes[c]]==='string'&&normalize(m[s.codes[c]] as string)===c));
 }
+// A wrong guess is stored as "<count>:<what was guessed>" so the same answer sent twice costs one guess, not two.
+// Rows written before this rule hold the count alone; both forms read the same way.
+export function guessKey(kind:Kind,answer:unknown):string{
+ if(kind==='letters')return typeof answer==='string'?normalize(answer).slice(0,200):'';
+ if(!answer||typeof answer!=='object'||Array.isArray(answer))return '';
+ return JSON.stringify(Object.entries(answer as Record<string,unknown>).filter(([,v])=>typeof v==='string'&&v).map(([k,v])=>[k,normalize(v as string)]).sort()).slice(0,600);
+}
+export function wrongGuesses(attempt:{correct:unknown;answer:unknown}|null|undefined):{count:number;last:string|null}{
+ if(!attempt||Number(attempt.correct))return {count:0,last:null};
+ const text=String(attempt.answer??''),cut=text.indexOf(':');
+ return {count:Number.parseInt(text,10)||0,last:cut<0?null:text.slice(cut+1)};
+}
 export function solution(s:Snapshot){return s.kind==='mcq'?s.choices[Number(s.answer)]:s.answer;}

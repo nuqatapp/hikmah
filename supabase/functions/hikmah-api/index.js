@@ -1595,6 +1595,16 @@ function checkAnswer(s, answer) {
   const m = answer;
   return Array.from(normalize(s.prompt)).every((c) => !s.codes?.[c] || typeof m[s.codes[c]] === "string" && normalize(m[s.codes[c]]) === c);
 }
+function guessKey(kind, answer) {
+  if (kind === "letters") return typeof answer === "string" ? normalize(answer).slice(0, 200) : "";
+  if (!answer || typeof answer !== "object" || Array.isArray(answer)) return "";
+  return JSON.stringify(Object.entries(answer).filter(([, v]) => typeof v === "string" && v).map(([k, v]) => [k, normalize(v)]).sort()).slice(0, 600);
+}
+function wrongGuesses(attempt) {
+  if (!attempt || Number(attempt.correct)) return { count: 0, last: null };
+  const text = String(attempt.answer ?? ""), cut = text.indexOf(":");
+  return { count: Number.parseInt(text, 10) || 0, last: cut < 0 ? null : text.slice(cut + 1) };
+}
 function solution(s) {
   return s.kind === "mcq" ? s.choices[Number(s.answer)] : s.answer;
 }
@@ -1779,7 +1789,7 @@ async function roomState(id, u) {
   if (rd) {
     const s = JSON.parse(rd.snapshot);
     const attempt = await one("SELECT correct,answer FROM attempts WHERE round=? AND user=?", rd.id, u.id);
-    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: rd.winner, outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || !attempt.correct && Number(attempt.answer) >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - (attempt && !attempt.correct ? Number(attempt.answer) || 0 : 0)), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
+    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: rd.winner, outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || wrongGuesses(attempt).count >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - wrongGuesses(attempt).count), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
   }
   return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: r.host, total: r.total }, round, players, serverTime: now(), me: u.id, profile: u.signed ? await profile(u.id) : null, history: await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id) };
 }
@@ -1803,10 +1813,12 @@ async function submit(id, roundId, answer, u, skip = false) {
   const correct = checkAnswer(s, answer), elapsed = Math.min(t - rd.started_at, 2147483647), nonce = uid();
   if (r.kind !== "mcq") {
     const attempt = await one("SELECT correct,answer FROM attempts WHERE round=? AND user=?", rd.id, u.id);
-    const guesses = attempt && !attempt.correct ? Number(attempt.answer) || 0 : 0;
+    const { count: guesses, last } = wrongGuesses(attempt);
     if (guesses >= 3) throw new GameError("No guesses left this round.");
     if (!correct) {
-      await run("INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at", uid(), rd.id, u.id, String(guesses + 1), elapsed, t);
+      const key = guessKey(r.kind, answer);
+      if (guesses > 0 && key && key === last) return { correct: false, guessesLeft: 3 - guesses, repeated: true };
+      await run("INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at", uid(), rd.id, u.id, guesses + 1 + ":" + key, elapsed, t);
       if (r.mode === "solo" && guesses === 2) await run("UPDATE rounds SET ended_at=?,outcome='incorrect' WHERE id=? AND ended_at IS NULL", t, rd.id);
       return { correct: false, guessesLeft: 2 - guesses };
     }
@@ -2474,7 +2486,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-02-one-name";
+var BACKEND_VERSION = "2026-12-03-repeat-guess";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
