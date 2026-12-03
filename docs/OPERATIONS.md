@@ -110,6 +110,12 @@ No database change. An account id contains the Supabase login id, so it is no lo
 
 Open tabs keep working through the release: the play screen treats ids as opaque and picks up the labels on its next poll.
 
+## Leaving a match forfeits it (`2026-12-03-leaver-forfeit`)
+
+No database change. A player who leaves a multiplayer match before it finishes keeps the rounds already won on the scoreboard but cannot take the match: the room state marks them `forfeited` and lists them after the players who stayed, and the match-win count on profiles and player cards ignores them. Leaving the results screen after the match has finished is not a forfeit. The result heading is personal: "You win!" for the winner, "<name> wins." for everyone else.
+
+Match wins are counted when read, so matches already played are re-counted under this rule as soon as the backend is live. A past match won by someone who left early no longer counts for them.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

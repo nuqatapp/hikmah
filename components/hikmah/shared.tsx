@@ -6,7 +6,7 @@ import {gameErrorText} from '@/lib/game/transport';
 export type View='home'|'play'|'multiplayer'|'profile'|'leaderboard'|'settings'|'admin';
 export type ActiveGame={id:string;kind:Kind;mode:'solo'|'multi'};
 export type Profile={id:string;name:string;username:string;country:string;city:string;age_group:string;locale:Locale;avatar:string|null;balance:number;isAdmin:boolean};
-export type Player={user:string;name:string;avatar:string|null;wins:number;last_seen:number;left_at:number|null};
+export type Player={user:string;name:string;avatar:string|null;wins:number;last_seen:number;left_at:number|null;forfeited?:boolean};
 export type RoomState={room:{id:string;code:string;kind:Kind;locale:Locale;mode:'solo'|'multi';status:string;host:string;total:number};round:{id:string;number:number;startedAt:number;endedAt:number|null;winner:string|null;outcome:string|null;puzzle:Puzzle;solution:string|null;explanation:string|null;submitted:boolean;guessesLeft:number|null;submittedChoice:number|null;correctChoice:number|null;deadline:number|null}|null;players:Player[];serverTime:number;me:string;profile:Profile|null;history:{number:number;winner:string|null;outcome:string}[]};
 export type PuzzleLanguage=Locale|'auto';
 export type Props={locale:Locale;t:(en:string,ar:string)=>string;questionLocale:Locale;puzzleLanguage:PuzzleLanguage;changePuzzleLanguage:(value:PuzzleLanguage)=>void;profile:Profile|null;signed:boolean;refresh:()=>Promise<void>;onProfileChange?:(profile:Profile|null)=>void};
