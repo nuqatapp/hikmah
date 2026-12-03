@@ -5,7 +5,7 @@ var __export = (target, all) => {
 };
 
 // backend/index.ts
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 
 // lib/game/errors.ts
 var gameErrors = {
@@ -1532,6 +1532,9 @@ var seed_default = [
   }
 ];
 
+// lib/game/service.ts
+import { createHash } from "node:crypto";
+
 // lib/game/rules.ts
 var ROUND_SECONDS = { mcq: 45, letters: 90, cryptogram: 180 };
 function normalize(v) {
@@ -1780,18 +1783,22 @@ async function advance(id, user, manual = false) {
   }
   await batch([["UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status='active'", [t, id, r.round]], ["UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)", [t + (r.mode === "multi" ? 2e3 : 0), id, r.round + 1, id, r.round + 1]]]);
 }
+function publicId(room, user) {
+  return user ? "p_" + createHash("sha256").update(room + "\n" + user).digest("hex").slice(0, 24) : null;
+}
 async function roomState(id, u) {
   await advance(id, u.id);
   const r = await memberRoom(id, u.id);
   const rd = await one("SELECT * FROM rounds WHERE room=? AND number=?", id, r.round);
   const players = await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins FROM members m LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY wins DESC,m.joined_at", id);
+  const pub = (user) => publicId(id, user);
   let round = null;
   if (rd) {
     const s = JSON.parse(rd.snapshot);
     const attempt = await one("SELECT correct,answer FROM attempts WHERE round=? AND user=?", rd.id, u.id);
-    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: rd.winner, outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || wrongGuesses(attempt).count >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - wrongGuesses(attempt).count), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
+    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: pub(rd.winner), outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || wrongGuesses(attempt).count >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - wrongGuesses(attempt).count), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
   }
-  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: r.host, total: r.total }, round, players, serverTime: now(), me: u.id, profile: u.signed ? await profile(u.id) : null, history: await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id) };
+  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total }, round, players: players.map((p) => ({ ...p, user: pub(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
 }
 async function submit(id, roundId, answer, u, skip = false) {
   await advance(id, u.id);
@@ -1842,9 +1849,9 @@ async function playerStats(id) {
 }
 async function roomPlayer(id, playerId, u) {
   await memberRoom(id, u.id);
-  const p = await one("SELECT p.name,p.avatar FROM members m JOIN profiles p ON p.id=m.user WHERE m.room=? AND m.user=?", id, playerId);
+  const p = (await many("SELECT m.user,p.name,p.avatar FROM members m JOIN profiles p ON p.id=m.user WHERE m.room=?", id)).find((row) => publicId(id, row.user) === playerId);
   if (!p) throw new GameError("Player not found.", 404);
-  const stats = await playerStats(playerId);
+  const stats = await playerStats(p.user);
   return { name: p.name, avatar: p.avatar || null, solved: stats.solved, wins: stats.wins };
 }
 async function dashboard(u) {
@@ -2036,7 +2043,7 @@ async function GET(req) {
     }
     if (action === "leaderboard") {
       const week = q.get("period") !== "all";
-      return json({ rows: await many("SELECT p.id,p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? AND p.auth_user_id IS NOT NULL AND p.banned=0 GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0) });
+      return json({ rows: (await many("SELECT p.name,p.avatar,COUNT(*) AS solved,SUM(CASE r.kind WHEN 'mcq' THEN 10 WHEN 'letters' THEN 15 ELSE 20 END) AS points FROM (SELECT a.user,rr.content_id,MIN(a.created_at) AS first_solved FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.correct=1 GROUP BY a.user,rr.content_id) a JOIN content r ON r.id=a.content_id JOIN profiles p ON p.id=a.user WHERE a.first_solved>=? AND p.auth_user_id IS NOT NULL AND p.banned=0 GROUP BY p.id ORDER BY points DESC,solved DESC,p.name LIMIT 50", week ? Date.now() - 6048e5 : 0)).map((row, index) => ({ rank: index + 1, ...row })) });
     }
     if (action === "profile") {
       const a = await requireAccount();
@@ -2486,7 +2493,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-03-repeat-guess";
+var BACKEND_VERSION = "2026-12-03-public-ids";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2602,7 +2609,7 @@ async function route(request, meta) {
         const blocked = await reserveRequest("signup", request.headers.get("x-hikmah-client"), request.headers.get("x-hikmah-proof"));
         if (blocked) return blocked;
         const ticket = crypto.randomUUID();
-        const digest = createHash("sha256").update(email.trim().toLowerCase() + ":" + ticket).digest("hex");
+        const digest = createHash2("sha256").update(email.trim().toLowerCase() + ":" + ticket).digest("hex");
         await run("INSERT INTO site_settings(key,value) VALUES(?,?)", "admit:" + digest, String(Date.now() + 3e5));
         return Response.json({ ticket });
       });

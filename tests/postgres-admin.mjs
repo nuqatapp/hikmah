@@ -117,7 +117,9 @@ try{
   const board=async period=>(await (await request(guest,'leaderboard',null,{period})).json()).rows;
   await sql`INSERT INTO hikmah.profiles(id,name,created_at) VALUES ('multiplayer-test-ci-a','Integration ci-a',${Date.now()})`;
   await sql`INSERT INTO hikmah.attempts(id,round,"user",correct,answer,elapsed,created_at) VALUES ('ci-legacy-attempt',${round.id},'multiplayer-test-ci-a',1,'0',1000,${Date.now()})`;
-  for(const period of ['week','all'])assert.deepEqual((await board(period)).map(row=>[row.id,row.solved,row.points]),[[player.id,1,10]],'unverified profiles stay off the '+period+' board');
+  for(const period of ['week','all']){const rows=await board(period);assert.deepEqual(rows.map(row=>[row.rank,row.name,row.solved,row.points]),[[1,'CI player',1,10]],'unverified profiles stay off the '+period+' board');
+    // Open to guests, so it carries no account id at all.
+    assert.deepEqual(Object.keys(rows[0]).sort(),['avatar','name','points','rank','solved']);assert.equal(JSON.stringify(rows).includes(player.id),false);}
   assert.equal((await request(admin,'ban',{id:player.id,banned:true})).status,200);
   assert.deepEqual(await board('all'),[],'suspended accounts stay off the board');
   assert.equal((await request(admin,'ban',{id:player.id,banned:false})).status,200);
@@ -144,12 +146,17 @@ try{
   assert.equal(started.status,200);
   const host=await started.json();
   // Player card: members of the room only, and never more than the public fields.
-  const cardResponse=await request(admin,'room-player',null,{id:match.id,player:player.id});
+  // Players are named by their label for this room, never by account id.
+  const label=host.state.me;
+  assert.match(label,/^p_[a-f0-9]{24}$/);
+  assert.equal(JSON.stringify({...host.state,profile:null}).includes('sb_'),false,'no account id in the room state');
+  assert.equal((await request(admin,'room-player',null,{id:match.id,player:player.id})).status,404,'an account id is not accepted');
+  const cardResponse=await request(admin,'room-player',null,{id:match.id,player:label});
   assert.equal(cardResponse.status,200);
   const card=(await cardResponse.json()).player;
   assert.deepEqual(Object.keys(card).sort(),['avatar','name','solved','wins']);
   assert.equal(card.name,'CI player');assert.equal(card.solved,1);
-  assert.equal((await request(guest,'room-player',null,{id:match.id,player:player.id})).status,403);
+  assert.equal((await request(guest,'room-player',null,{id:match.id,player:label})).status,403);
   assert.equal((await request(admin,'room-player',null,{id:match.id,player:'sb_33333333-3333-4333-8333-333333333333'})).status,404);
   const member=await request(admin,'room',null,{id:match.id});
   assert.equal(member.status,200);

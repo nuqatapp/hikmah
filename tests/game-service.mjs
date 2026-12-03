@@ -43,16 +43,26 @@ for(const kind of ['letters','mcq','cryptogram'])for(const locale of ['en','ar']
  assert.equal((await s.roomState(solo.id,a)).room.status,'finished');
  const multi=await s.createRoom(kind,locale,'multi',a);await s.joinRoom(multi.code,b);await assert.rejects(()=>s.startRoom(multi.id,b.id),/host/);await s.startRoom(multi.id,a.id);
  for(let n=1;n<=5;n++){clock+=4000;const sa=await s.roomState(multi.id,a),sb=await s.roomState(multi.id,b);assert.deepEqual(sa.round.puzzle,sb.round.puzzle,'identical puzzles');const rd=await s.one('SELECT * FROM rounds WHERE id=?',sa.round.id);const prior=await s.one('SELECT 1 FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.user=? AND a.correct=1 AND rr.content_id=?',a.id,rd.content_id);const move=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),a);assert.equal(move.reward,prior?0:7);const second=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),b);assert(!second.correct,'second solver cannot win');assert.equal((await s.one('SELECT COUNT(*) n FROM wallet WHERE id=?','reward:'+rd.id)).n,prior?0:1);clock+=6100;await s.advance(multi.id,b.id);roundsChecked++;}
- const result=await s.roomState(multi.id,b);assert.equal(result.room.status,'finished');assert.equal(result.players.find(p=>p.user===a.id).wins,5);
+ const result=await s.roomState(multi.id,b);assert.equal(result.room.status,'finished');assert.equal(result.players.find(p=>p.user===s.publicId(multi.id,a.id)).wins,5);
+ // No account id reaches another player: every id in the room state is a label for this table only.
+ const text=JSON.stringify({...result,profile:null}),mine=s.publicId(multi.id,b.id);
+ assert.equal(text.includes(a.id),false,'the other player\'s account id is not in the room state');
+ assert.equal(text.includes(b.id),false,'ids are labels, even for the reader');
+ assert.equal(result.me,mine);assert.match(mine,/^p_[a-f0-9]{24}$/);
+ assert.equal(result.room.host,s.publicId(multi.id,a.id));
+ assert.deepEqual(result.history.map(h=>h.winner),Array(5).fill(s.publicId(multi.id,a.id)));
+ assert.notEqual(s.publicId(solo.id,a.id),s.publicId(multi.id,a.id),'a different label at every table');
 }
 // Simultaneous correct submissions still award one round and one reward.
 // Player card: only someone at the same table may ask, only about someone at that table, and only these fields come back.
 const table=await s.createRoom('mcq','en','multi',a);await s.joinRoom(table.code,b);
-const seen=await s.roomPlayer(table.id,b.id,a);
+const bLabel=s.publicId(table.id,b.id);
+const seen=await s.roomPlayer(table.id,bLabel,a);
+await assert.rejects(()=>s.roomPlayer(table.id,b.id,a),error=>error.status===404,'an account id is not accepted in place of the room label');
 assert.deepEqual(Object.keys(seen).sort(),['avatar','name','solved','wins']);assert.equal(seen.name,'Bob');assert.equal(typeof seen.solved,'number');assert.equal(typeof seen.wins,'number');
-await assert.rejects(()=>s.roomPlayer(table.id,b.id,mapped),error=>error.status===403,'someone outside the room is refused');
-await assert.rejects(()=>s.roomPlayer(table.id,b.id,guest),error=>error.status===403);
-await assert.rejects(()=>s.roomPlayer(table.id,mapped.id,a),error=>error.status===404,'a profile outside the room cannot be looked up');
+await assert.rejects(()=>s.roomPlayer(table.id,bLabel,mapped),error=>error.status===403,'someone outside the room is refused');
+await assert.rejects(()=>s.roomPlayer(table.id,bLabel,guest),error=>error.status===403);
+await assert.rejects(()=>s.roomPlayer(table.id,s.publicId(table.id,mapped.id),a),error=>error.status===404,'a profile outside the room cannot be looked up');
 assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved','wins']);
 // Invites: friendly six-character codes, a join card for signed-in friends, and old eight-character codes still work.
 assert.match(table.code,/^[ACDEFGHJKLMNPQRTUVWXY34679]{6}$/);
@@ -77,7 +87,7 @@ await s.submit(wrong.id,rd.id,wrongIndex,a);
 assert.equal((await s.roomState(wrong.id,a)).round.submittedChoice,wrongIndex);
 assert.equal((await s.roomState(wrong.id,b)).round.submittedChoice,null);
 assert.equal((await s.roomState(wrong.id,a)).round.correctChoice,null);
-await assert.rejects(()=>s.submit(wrong.id,rd.id,Number(snap.answer),a),/already answered/);clock+=50000;st=await s.roomState(wrong.id,b);assert.equal(st.round.outcome,'timeout');assert.equal(st.round.correctChoice,Number(snap.answer));clock+=6100;st=await s.roomState(wrong.id,b);assert.equal(st.round.number,2);assert.equal(st.room.host,b.id,'host failover');await s.leaveRoom(wrong.id,a.id);await s.leaveRoom(wrong.id,b.id);
+await assert.rejects(()=>s.submit(wrong.id,rd.id,Number(snap.answer),a),/already answered/);clock+=50000;st=await s.roomState(wrong.id,b);assert.equal(st.round.outcome,'timeout');assert.equal(st.round.correctChoice,Number(snap.answer));clock+=6100;st=await s.roomState(wrong.id,b);assert.equal(st.round.number,2);assert.equal(st.room.host,s.publicId(wrong.id,b.id),'host failover');await s.leaveRoom(wrong.id,a.id);await s.leaveRoom(wrong.id,b.id);
 // Skip charging is atomic and cannot repeat.
 const skip=await s.createRoom('letters','en','solo',b);st=await s.roomState(skip.id,b);let balance=(await s.profile(b.id)).balance;await s.submit(skip.id,st.round.id,null,b,true);await s.submit(skip.id,st.round.id,null,b,true);assert.equal((await s.profile(b.id)).balance,balance-5);await s.leaveRoom(skip.id,b.id);
 // Guest play works without a wallet and cannot access someone else's game.
