@@ -59,7 +59,7 @@ try{
  const created=await (await post({action:'create',kind:'mcq',locale:'en',mode:'solo'})).json();
  let state=await s.roomState(created.id,alice);const round=await s.one('SELECT * FROM rounds WHERE id=?',state.round.id),snapshot=JSON.parse(round.snapshot);
  const answered=await (await post({action:'answer',id:created.id,roundId:round.id,answer:Number(snapshot.answer)})).json();
- assert.equal(answered.correct,true);assert.equal(answered.state.round.winner,alice.id,'move response contains updated authoritative state');
+ assert.equal(answered.correct,true);assert.equal(answered.state.round.winner,answered.state.me,'move response contains updated authoritative state');assert.notEqual(answered.state.me,alice.id,'the room names players by label, not account id');
  assert(answered.state.profile.balance>20);
  const next=await (await post({action:'next',id:created.id})).json();assert.equal(next.state.round.number,2);
  const exported=await s.exportAccountData();assert.equal(exported.accountId,alice.authUserId);assert(!JSON.stringify(exported).includes(bob.id),'export is isolated');

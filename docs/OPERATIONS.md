@@ -104,6 +104,12 @@ The backend release went live on 3 December 2026, so the profile form no longer 
 
 No database change. In Missing Letters and Cryptogram a wrong guess is stored in `attempts.answer` as `<count>:<what was guessed>`, so the identical answer sent again costs nothing. Older rows hold the count alone and read the same way. After a rollback to an earlier backend, a round in progress with a new-style row would read as zero guesses used; finished rounds are unaffected.
 
+## No account ids to other players (`2026-12-03-public-ids`)
+
+No database change. An account id contains the Supabase login id, so it is no longer sent to anyone but its owner and administrators. The leaderboard, which guests can read, returns a `rank` and no id. Inside a room, players, host and round winners are named by a label derived from the room and the account (`publicId` in `lib/game/service.ts`): stable for that table, different at every other table, and not reversible. The player card is requested by that label. A player's own profile and the admin screens still carry real ids, because banning and support need them.
+
+Open tabs keep working through the release: the play screen treats ids as opaque and picks up the labels on its next poll.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.
