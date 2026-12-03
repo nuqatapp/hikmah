@@ -4,14 +4,14 @@ import {identity} from './actor';
 export {identity} from './actor';
 import seeds from './seed.json';
 import {createHash} from 'node:crypto';
-import {snapshot,publicPuzzle,checkAnswer,solution,reward,nameKey,guessKey,wrongGuesses,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
+import {snapshot,publicPuzzle,checkAnswer,solution,reward,nameKey,guessKey,wrongGuesses,estimateDifficulty,dealByDifficulty,asDifficulty,ROUND_SECONDS,POINTS,type Kind,type Locale,type Content,type Snapshot} from './rules';
 export class GameError extends Error{code:string;constructor(message:string,public status=400){super(message);this.code=gameErrorCode(message)}}
 const now=()=>Date.now();const uid=()=>crypto.randomUUID();
 export async function one(sql:string,...args:any[]){return database().prepare(sql).bind(...args).first<any>();}
 export async function many(sql:string,...args:any[]){return (await database().prepare(sql).bind(...args).all<any>()).results;}
 export async function run(sql:string,...args:any[]){return database().prepare(sql).bind(...args).run();}
 export async function batch(stmts:[string,any[]][]){return database().batch(stmts.map(([q,a])=>database().prepare(q).bind(...a)));}
-export async function init(){if(await one("SELECT value FROM site_settings WHERE key='seed_v1'"))return;const c=seeds as Content[];for(let i=0;i<c.length;i+=25)await batch(c.slice(i,i+25).map(x=>['INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation) VALUES(?,?,?,?,?,?,?,?)',[x.id,x.kind,x.locale,x.prompt,x.answer,JSON.stringify(x.choices),JSON.stringify(x.clues),x.explanation]]));await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");}
+export async function init(){if(await one("SELECT value FROM site_settings WHERE key='seed_v1'"))return;const c=seeds as Content[];for(let i=0;i<c.length;i+=25)await batch(c.slice(i,i+25).map(x=>['INSERT OR IGNORE INTO content(id,kind,locale,prompt,answer,choices,clues,explanation,difficulty) VALUES(?,?,?,?,?,?,?,?,?)',[x.id,x.kind,x.locale,x.prompt,x.answer,JSON.stringify(x.choices),JSON.stringify(x.clues),x.explanation,estimateDifficulty(x)]]));await run("INSERT OR IGNORE INTO site_settings(key,value) VALUES('seed_v1','1')");}
 export async function nameTaken(name:string,except=''){return !!await one('SELECT id FROM profiles WHERE name_key=? AND id!=?',nameKey(name),except);}
 // A new account whose name is already held (a common Google name, or a signup race) gets the next free numbered variant.
 async function freeName(base:string){
@@ -36,7 +36,7 @@ export async function isAdmin(id:string){const a=await one("SELECT value FROM si
 export async function profile(id:string){const p=await one("SELECT p.*,(SELECT COALESCE(SUM(w.amount),0) FROM wallet w WHERE w.user=p.id) AS balance,EXISTS(SELECT 1 FROM site_settings s WHERE s.key='admin_user' AND s.value=p.id) AS is_admin FROM profiles p WHERE p.id=?",id);if(!p)return null;const {is_admin,name_key:_key,...fields}=p;return {...fields,isAdmin:!!is_admin};}
 export async function requireAccount(){const u=await identity();if(!u.signed)throw new GameError('Sign in to continue.',401);const p=await ensureProfile(u);if(p?.banned)throw new GameError('This account is suspended.',403);return u;}
 export async function requireAdmin(){const u=await requireAccount();if(!await isAdmin(u.id))throw new GameError('Administrator access required.',403);return u;}
-function contentRow(r:any):Content{return {...r,choices:JSON.parse(r.choices),clues:JSON.parse(r.clues)};}
+function contentRow(r:any):Content{return {...r,difficulty:asDifficulty(r.difficulty),choices:JSON.parse(r.choices),clues:JSON.parse(r.clues)};}
 export const MAX_OPEN_GAMES=20;
 export const MAX_PLAYERS=5;
 // How long a player's screen may stay silent during a match before they count as having left.
@@ -54,7 +54,9 @@ export async function createRoom(kind:Kind,locale:Locale,mode:'solo'|'multi',u:A
  // Players may keep several games open at once; a high cap only stops runaway room creation.
  const open=await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')",u.id);
  if(open.n>=MAX_OPEN_GAMES)throw new GameError('You have too many games in progress. Finish or leave one first.');
- const total=mode==='multi'?5:10;const rows=await many('SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT ?',kind,locale,u.id,total);
+ const total=mode==='multi'?5:10;
+ // A wide draw in preference order (puzzles this player has not met first, then chance), dealt easy to hard.
+ const rows=dealByDifficulty(await many('SELECT c.* FROM content c WHERE c.active=1 AND c.kind=? AND c.locale=? ORDER BY EXISTS(SELECT 1 FROM rounds rr JOIN attempts a ON a.round=rr.id WHERE rr.content_id=c.id AND a.user=?),random() LIMIT 150',kind,locale,u.id),total);
  if(rows.length<(mode==='multi'?5:1))throw new GameError('Not enough puzzles in this language yet.');
  const id=uid(),code=await freeCode(),t=now();
  const q:[string,any[]][]=[['INSERT INTO rooms(id,code,kind,locale,mode,host,status,round,total,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[id,code,kind,locale,mode,u.id,mode==='solo'?'active':'waiting',mode==='solo'?1:0,rows.length,t,t]],['INSERT INTO members(room,user,joined_at,last_seen) VALUES(?,?,?,?)',[id,u.id,t,t]]];

@@ -1,0 +1,1 @@
+ALTER TABLE `content` ADD `difficulty` integer DEFAULT 2 NOT NULL;

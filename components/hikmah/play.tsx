@@ -7,7 +7,7 @@ import { normalize,type Puzzle,type Token } from '@/lib/game/rules';
 import {isPuzzleKey} from '@/lib/game/input';
 import { ArrowLeft,ArrowRight,Check,CheckCircle2,Clock,Copy,Delete,Flag,RotateCcw,Share2,SkipForward,Trophy } from 'lucide-react';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import {gameErrorText, api,avatar,Loading,title,type Props,type RoomState } from './shared';
+import {gameErrorText, api,avatar,difficultyName,Loading,title,type Props,type RoomState } from './shared';
 import {PlayerCard} from './player-card';
 import {MatchBar} from './match-bar';
 export function Play(props:Props){
@@ -85,7 +85,7 @@ export function PuzzleBoard({puzzle:p,t,disabled,onSubmit,ended,pending=false,gu
  function tile(token:Token,i:number){if(token.code===null)return <span key={i}>{token.symbol}</span>;return <button key={i} aria-label={t('Code ','الرمز ')+token.code+', '+(mappings[token.code]||t('empty','فارغ'))} aria-pressed={selected===token.code} disabled={disabled} className={'tile cipher '+(selected===token.code?'selected':'')} onClick={()=>setSelected(token.code)}>{mappings[token.code]||''}<small>{token.code}</small></button>}
  function tokenWords(tokens:Token[]){const words:Token[][]=[[]];tokens.forEach(t=>{if(t.code===null&&t.symbol===' ')words.push([]);else words[words.length-1].push(t)});return words.map((w,i)=><span className="word-group" key={i}>{w.map(tile)}</span>)}
  const full=p.kind==='mcq'?choice!==null:p.kind==='letters'?letters.length===p.length:p.tokens?.every(t=>t.code===null||mappings[t.code]);
- return <div className="panel puzzle-panel" onKeyDown={onPuzzleKey} aria-busy={pending} lang={p.locale} dir={p.locale==='ar'?'rtl':'ltr'}><p className="eyebrow">{p.kind==='mcq'?t('CHOOSE THE RIGHT ANSWER','اختر الإجابة الصحيحة'):p.kind==='letters'?t('COMPLETE THE PROVERB','أكمل المثل'):t('EVERY NUMBER HIDES A LETTER','وراء كل رقم حرف')}</p>{p.kind!=='cryptogram'?<h2 ref={boardHeading} tabIndex={-1}>{p.prompt}</h2>:<h2 ref={boardHeading} tabIndex={-1} className="sr-only">{t('Solve the cryptogram','حل الشفرة')}</h2>}{p.kind==='mcq'?<div className="choices" role="group" aria-label={t('Answer choices','خيارات الإجابة')}>{p.choices.map((c,i)=>{
+ return <div className="panel puzzle-panel" onKeyDown={onPuzzleKey} aria-busy={pending} lang={p.locale} dir={p.locale==='ar'?'rtl':'ltr'}><p className="eyebrow">{p.kind==='mcq'?t('CHOOSE THE RIGHT ANSWER','اختر الإجابة الصحيحة'):p.kind==='letters'?t('COMPLETE THE PROVERB','أكمل المثل'):t('EVERY NUMBER HIDES A LETTER','وراء كل رقم حرف')}{p.difficulty&&<span className={'level level-'+p.difficulty}> · {difficultyName(p.difficulty,t)}</span>}</p>{p.kind!=='cryptogram'?<h2 ref={boardHeading} tabIndex={-1}>{p.prompt}</h2>:<h2 ref={boardHeading} tabIndex={-1} className="sr-only">{t('Solve the cryptogram','حل الشفرة')}</h2>}{p.kind==='mcq'?<div className="choices" role="group" aria-label={t('Answer choices','خيارات الإجابة')}>{p.choices.map((c,i)=>{
    const correct=correctChoice===i, wrong=submittedChoice===i&&!correct;
    const selected=(submittedChoice??choice)===i;
    const style=correct?'correct':wrong?'incorrect':selected&&!ended?'selected':'';

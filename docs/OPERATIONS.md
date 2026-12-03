@@ -134,6 +134,16 @@ No database change. These came from a two-player session on 3 December 2026 in w
 
 Rollback: redeploy the previous backend commit. Matches in progress during a rollback keep whatever state they reached.
 
+## Difficulty (`2026-12-04-difficulty`, migration `20261204090000_content_difficulty`)
+
+Every puzzle has a difficulty: 1 easy, 2 medium, 3 hard. A game is dealt from easy to hard (5 rounds: 1 1 2 2 3; 10 rounds: 1 1 1 1 2 2 2 3 3 3), still preferring puzzles the player has not met. Each puzzle shows its level.
+
+The migration is additive: it adds `content.difficulty` with default 2 and a range check, then sets a first estimate by size, because there is not enough play history to measure. Missing Letters goes by the length of the missing word, Cryptogram by its number of letters, with lower steps for Arabic. Multiple Choice has nothing to measure and stays medium. The puzzle editor in `/admin` has a Difficulty field; "Automatic" re-estimates by size.
+
+Order: apply the migration first, then deploy the backend. The earlier backend ignores the column, and this backend's puzzle editor needs it. Rollback: redeploy the previous backend; the column can stay.
+
+The estimate is rough. A short rare word reads as easy and a long common one as hard. Correct levels in `/admin` as you notice them; once puzzles have enough attempts the level can be measured from how often they are solved.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

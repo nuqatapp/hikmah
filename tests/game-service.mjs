@@ -64,6 +64,31 @@ await assert.rejects(()=>s.roomPlayer(table.id,bLabel,mapped),error=>error.statu
 await assert.rejects(()=>s.roomPlayer(table.id,bLabel,guest),error=>error.status===403);
 await assert.rejects(()=>s.roomPlayer(table.id,s.publicId(table.id,mapped.id),a),error=>error.status===404,'a profile outside the room cannot be looked up');
 assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved','wins']);
+// --- Difficulty: every game is dealt from easy to hard -------------------------------------------------
+{
+ assert.deepEqual(rules.difficultyPlan(5),[1,1,2,2,3]);
+ assert.deepEqual(rules.difficultyPlan(10),[1,1,1,1,2,2,2,3,3,3]);
+ assert.deepEqual(rules.difficultyPlan(1),[1]);
+ const est=(kind,locale,answer,prompt='')=>rules.estimateDifficulty({kind,locale,answer,prompt});
+ assert.deepEqual(['will','grape','silver','leveler','sufficient'].map(w=>est('letters','en',w)),[1,2,2,3,3]);
+ assert.deepEqual(['طير','كلمة','تصفق','الحجر','الظريف'].map(w=>est('letters','ar',w)),[1,2,2,2,3]);
+ assert.equal(est('mcq','en','1','Anything at all'),2);
+ assert.deepEqual([est('cryptogram','en','','Time is money'),est('cryptogram','en','','A stitch in time saves nine'),est('cryptogram','en','','The pen is mightier than the sword')],[1,2,3]);
+ // Dealing keeps the caller's preference order inside each level, and falls back to the nearest level in a thin pool.
+ const pool=[3,1,2,3,1,2,1,3,2,1].map((difficulty,i)=>({id:'p'+i,difficulty}));
+ assert.deepEqual(rules.dealByDifficulty(pool,5).map(p=>p.id),['p1','p4','p2','p5','p0']);
+ assert.deepEqual(rules.dealByDifficulty([{id:'a',difficulty:3},{id:'b',difficulty:3},{id:'c'}],3).map(p=>p.id),['c','a','b'],'no level 1 available: the easiest on hand goes first; a missing level counts as medium');
+ assert.deepEqual(rules.dealByDifficulty(pool,50).length,10);
+ // A real game: levels never go down, the board shows the level, and the answer still stays private.
+ for(const [kind,mode,total] of [['letters','solo',10],['cryptogram','multi',5],['mcq','solo',10]]){
+  const room=await s.createRoom(kind,'en',mode,a);
+  const levels=(await s.many('SELECT snapshot FROM rounds WHERE room=? ORDER BY number',room.id)).map(r=>JSON.parse(r.snapshot).difficulty);
+  assert.equal(levels.length,total);assert.deepEqual(levels,[...levels].sort(),kind+' is dealt easy to hard');
+  if(kind!=='mcq')assert.ok(levels[0]<levels[levels.length-1],kind+' ramps up');
+  if(mode==='solo'){const st=await s.roomState(room.id,a);assert.equal(st.round.puzzle.difficulty,levels[0]);}
+  await s.leaveRoom(room.id,a.id);
+ }
+}
 // --- Match rules -------------------------------------------------------------------------------------
 const c=twins[0];
 async function begin(kind,...players){const m=await s.createRoom(kind,'en','multi',players[0]);for(const p of players.slice(1))await s.joinRoom(m.code,p);await s.startRoom(m.id,players[0].id);clock+=4000;return m;}
@@ -236,5 +261,5 @@ assert.equal((await s.roomState(code.id,guest)).round.guessesLeft,1);
 assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,0);
 assert.equal((await s.roomState(code.id,guest)).round.outcome,'incorrect');
 await s.leaveRoom(code.id,guest.id);
-console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','30 second disconnect','five-player cap','timeout','host recovery','skip charging','fresh migration']}));
+console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','30 second disconnect','five-player cap','easy to hard dealing','timeout','host recovery','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}

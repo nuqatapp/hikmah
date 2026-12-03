@@ -1,11 +1,37 @@
 export type Kind='mcq'|'letters'|'cryptogram';
 export type Locale='en'|'ar';
-export type Content={id:string;kind:Kind;locale:Locale;prompt:string;answer:string;choices:string[];clues:{word:string;hint:string}[];explanation:string};
+export type Difficulty=1|2|3;
+export type Content={id:string;kind:Kind;locale:Locale;prompt:string;answer:string;choices:string[];clues:{word:string;hint:string}[];explanation:string;difficulty?:Difficulty};
 export type Token={code:number|null;symbol?:string};
-export type Puzzle={id:string;kind:Kind;locale:Locale;prompt:string;choices:string[];bank?:string[];length?:number;tokens?:Token[];clues?:{hint:string;tokens:Token[]}[];revealed?:Record<string,string>};
+export type Puzzle={id:string;kind:Kind;locale:Locale;prompt:string;difficulty?:Difficulty;choices:string[];bank?:string[];length?:number;tokens?:Token[];clues?:{hint:string;tokens:Token[]}[];revealed?:Record<string,string>};
 export type Snapshot=Content & {codes?:Record<string,number>;bank?:string[]};
 export const ROUND_SECONDS:Record<Kind,number>={mcq:45,letters:90,cryptogram:180};
 export const POINTS:Record<Kind,number>={mcq:10,letters:15,cryptogram:20};
+export const asDifficulty=(value:unknown):Difficulty=>value===1||value===3?value:Number(value)===1?1:Number(value)===3?3:2;
+// A first guess at how hard a puzzle is, used until an administrator sets it: 1 easy, 2 medium, 3 hard.
+// It goes by size, because there is no play history to measure yet: the length of the missing word, or
+// the number of letters in a cryptogram. Arabic words run shorter, so its steps are lower.
+// Multiple Choice has nothing to measure and starts as medium. The same steps are in the 20261204090000 migration.
+export function estimateDifficulty(c:Pick<Content,'kind'|'locale'|'prompt'|'answer'>):Difficulty{
+ const letters=(text:string)=>Array.from(text).filter(ch=>/\p{L}/u.test(ch)).length,step=(n:number,easy:number,medium:number):Difficulty=>n<=easy?1:n<=medium?2:3;
+ if(c.kind==='letters')return c.locale==='ar'?step(Array.from(c.answer).length,3,5):step(Array.from(c.answer).length,4,6);
+ if(c.kind==='cryptogram')return c.locale==='ar'?step(letters(c.prompt),13,18):step(letters(c.prompt),20,27);
+ return 2;
+}
+// The order of difficulty in a game: it starts easy and ends hard, so nobody meets the hardest puzzle first.
+export function difficultyPlan(total:number):Difficulty[]{return Array.from({length:total},(_,i)=>total<=1?1:(i<Math.ceil(total*0.35)?1:i<Math.ceil(total*0.7)?2:3));}
+// Deals a game from candidates already in preference order (unseen first, then random): each slot takes the
+// first unused puzzle of its level, or failing that the nearest level, so a small pool still fills the game.
+export function dealByDifficulty<T extends {difficulty?:unknown}>(candidates:T[],total:number):T[]{
+ const left=[...candidates],dealt:T[]=[];
+ for(const want of difficultyPlan(Math.min(total,left.length))){
+  let at=-1,gap=9;
+  left.forEach((c,i)=>{const d=Math.abs(asDifficulty(c.difficulty)-want);if(d<gap){gap=d;at=i}});
+  dealt.push(left.splice(at,1)[0]);
+ }
+ // Nearest-level substitutes can land out of order; the game still never gets easier as it goes.
+ return dealt.sort((a,b)=>asDifficulty(a.difficulty)-asDifficulty(b.difficulty));
+}
 export function normalize(v:string){return v.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').toUpperCase().trim();}
 // Display names are unique by this key: case, Arabic marks and alef forms, and spacing do not make a different name.
 export function nameKey(v:string){return normalize(v).replace(/\s+/g,' ');}
@@ -19,7 +45,7 @@ export function snapshot(c:Content):Snapshot{
  return s;
 }
 export function publicPuzzle(s:Snapshot):Puzzle{
- const p:Puzzle={id:s.id,kind:s.kind,locale:s.locale,prompt:s.prompt,choices:s.choices};
+ const p:Puzzle={id:s.id,kind:s.kind,locale:s.locale,prompt:s.prompt,difficulty:asDifficulty(s.difficulty),choices:s.choices};
  if(s.kind==='letters'){
   // Blank every whole-word occurrence of the answer so it never stays visible elsewhere in the proverb.
   // Arabic answers may carry a one or two letter proclitic (و ف ب ك ل), which stays visible: بالسيف becomes ب_____.
