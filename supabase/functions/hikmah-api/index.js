@@ -60,6 +60,8 @@ var gameErrors = {
   image_format: ["Use a PNG, JPEG or WebP image.", "\u0627\u0633\u062A\u062E\u062F\u0645 \u0635\u0648\u0631\u0629 \u0628\u0635\u064A\u063A\u0629 PNG \u0623\u0648 JPEG \u0623\u0648 WebP."],
   image_dimensions: ["Crop the photo to 512 by 512 pixels or smaller.", "\u0642\u0635 \u0627\u0644\u0635\u0648\u0631\u0629 \u0625\u0644\u0649 512 \u0641\u064A 512 \u0628\u0643\u0633\u0644 \u0623\u0648 \u0623\u0635\u063A\u0631."],
   image_metadata: ["This photo could not be cleaned of hidden details. Try another one.", "\u062A\u0639\u0630\u0631 \u062A\u0646\u0638\u064A\u0641 \u0647\u0630\u0647 \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0641\u064A\u0629. \u062C\u0631\u0651\u0628 \u0635\u0648\u0631\u0629 \u0623\u062E\u0631\u0649."],
+  match_left: ["You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.", "\u0644\u0645 \u062A\u0639\u062F \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629. \u0645\u0646 \u064A\u063A\u0627\u062F\u0631\u060C \u0623\u0648 \u064A\u0646\u0642\u0637\u0639 \u0627\u062A\u0635\u0627\u0644\u0647 30 \u062B\u0627\u0646\u064A\u0629\u060C \u064A\u062E\u0631\u062C \u0645\u0646\u0647\u0627."],
+  pass_multi_only: ["Passing is for matches with friends.", "\u0627\u0644\u062A\u062E\u0637\u064A \u0627\u0644\u062C\u0645\u0627\u0639\u064A \u0644\u0644\u0639\u0628 \u0645\u0639 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621 \u0641\u0642\u0637."],
   over_request_rate_limit: ["Too many requests. Try again later.", "\u0637\u0644\u0628\u0627\u062A \u0643\u062B\u064A\u0631\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u064B\u0627."]
 };
 function gameErrorCode(message) {
@@ -1694,6 +1696,13 @@ function contentRow(r) {
   return { ...r, choices: JSON.parse(r.choices), clues: JSON.parse(r.clues) };
 }
 var MAX_OPEN_GAMES = 20;
+var MAX_PLAYERS = 5;
+var AWAY_MS = 3e4;
+var PASS = "pass";
+var passed = (attempt) => !!attempt && !Number(attempt.correct) && (attempt.answer === PASS || String(attempt.answer).endsWith(":" + PASS));
+function lockedOut(kind, attempt) {
+  return !!attempt && (kind === "mcq" || wrongGuesses(attempt).count >= 3);
+}
 var CODE_ALPHABET = "ACDEFGHJKLMNPQRTUVWXY34679";
 function randomCode() {
   const bytes = new Uint32Array(6);
@@ -1730,7 +1739,7 @@ async function joinRoom(code, u) {
   const member = await one("SELECT * FROM members WHERE room=? AND user=?", r.id, u.id);
   if (member && !member.left_at) return { id: r.id };
   if (r.status !== "waiting") throw new GameError("This match has already started.");
-  await run("INSERT INTO members(room,user,joined_at,last_seen,left_at) SELECT ?,?,?,?,NULL WHERE (SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)<8 AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='waiting') ON CONFLICT(room,user) DO UPDATE SET left_at=NULL,last_seen=excluded.last_seen", r.id, u.id, now(), now(), r.id, r.id);
+  await run("INSERT INTO members(room,user,joined_at,last_seen,left_at) SELECT ?,?,?,?,NULL WHERE (SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)<? AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='waiting') ON CONFLICT(room,user) DO UPDATE SET left_at=NULL,last_seen=excluded.last_seen", r.id, u.id, now(), now(), r.id, MAX_PLAYERS, r.id);
   const added = await one("SELECT * FROM members WHERE room=? AND user=? AND left_at IS NULL", r.id, u.id);
   if (!added) throw new GameError("Room is full.");
   return { id: r.id };
@@ -1740,11 +1749,12 @@ async function inviteInfo(code, u) {
   const r = await one("SELECT r.id,r.code,r.kind,r.locale,r.status,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players,EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND m.left_at IS NULL) AS member FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.code=? AND r.mode='multi'", u.id, tidyCode(code).toUpperCase());
   if (!r) throw new GameError("Room not found.", 404);
   const member = !!r.member;
-  return { id: member ? r.id : null, code: r.code, kind: r.kind, locale: r.locale, hostName: r.host_name, players: r.players, member, state: member && ["waiting", "active"].includes(r.status) ? "member" : r.status !== "waiting" ? "started" : r.players >= 8 ? "full" : "open" };
+  return { id: member ? r.id : null, code: r.code, kind: r.kind, locale: r.locale, hostName: r.host_name, players: r.players, member, state: member && ["waiting", "active"].includes(r.status) ? "member" : r.status !== "waiting" ? "started" : r.players >= MAX_PLAYERS ? "full" : "open" };
 }
 async function memberRoom(id, user) {
-  const r = await one("SELECT r.* FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=? AND m.left_at IS NULL", id, user);
-  if (!r) throw new GameError("Join this room to continue.", 403);
+  const r = await one("SELECT r.*,m.left_at AS member_left FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=?", id, user);
+  if (r?.member_left && r.mode === "multi") throw new GameError("You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.", 403);
+  if (!r || r.member_left) throw new GameError("Join this room to continue.", 403);
   return r;
 }
 async function startRoom(id, user) {
@@ -1755,11 +1765,22 @@ async function startRoom(id, user) {
   await batch([["UPDATE rooms SET status='active',round=1,updated_at=? WHERE id=? AND status='waiting'", [now(), id]], ["UPDATE rounds SET started_at=? WHERE room=? AND number=1 AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='active')", [t, id, id]]]);
 }
 async function leaveRoom(id, user) {
-  const r = await memberRoom(id, user);
-  await run("UPDATE members SET left_at=? WHERE room=? AND user=?", now(), id, user);
-  const other = await one("SELECT user FROM members WHERE room=? AND left_at IS NULL ORDER BY joined_at LIMIT 1", id);
-  if (!other) await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE id=? AND status!='finished'", now(), id);
-  else if (r.host === user) await run("UPDATE rooms SET host=? WHERE id=?", other.user, id);
+  await memberRoom(id, user);
+  await removeMember(id, user, now());
+}
+async function removeMember(id, user, t) {
+  await run("UPDATE members SET left_at=? WHERE room=? AND user=? AND left_at IS NULL", t, id, user);
+  const r = await one("SELECT * FROM rooms WHERE id=?", id), rest = await many("SELECT user FROM members WHERE room=? AND left_at IS NULL ORDER BY joined_at", id);
+  if (!rest.length) {
+    await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE id=? AND status!='finished'", t, id);
+    return;
+  }
+  if (r.host === user) await run("UPDATE rooms SET host=? WHERE id=?", rest[0].user, id);
+  if (r.mode === "multi" && r.status === "active" && rest.length === 1) await batch([
+    ["UPDATE members SET left_at=? WHERE room=? AND user=?", [t - 1, id, user]],
+    ["UPDATE rounds SET ended_at=?,outcome='forfeit' WHERE room=? AND number=? AND ended_at IS NULL", [t, id, r.round]],
+    ["UPDATE rooms SET status='finished',updated_at=? WHERE id=? AND status='active'", [t, id]]
+  ]);
 }
 async function advance(id, user, manual = false) {
   const r = await memberRoom(id, user);
@@ -1769,10 +1790,22 @@ async function advance(id, user, manual = false) {
   if (r.status !== "active") return;
   let rd = await one("SELECT * FROM rounds WHERE room=? AND number=?", id, r.round);
   if (!rd?.started_at) return;
-  if (r.mode === "multi" && !rd.ended_at) {
-    if (t >= rd.started_at + ROUND_SECONDS[r.kind] * 1e3) await run("UPDATE rounds SET ended_at=?,outcome='timeout' WHERE id=? AND ended_at IS NULL", t, rd.id);
-    else if (r.kind === "mcq") await run("UPDATE rounds SET ended_at=?,outcome='no_correct' WHERE id=? AND ended_at IS NULL AND (SELECT COUNT(*) FROM attempts WHERE round=?)>=(SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)", t, rd.id, rd.id, id);
-    rd = await one("SELECT * FROM rounds WHERE id=?", rd.id);
+  if (r.mode === "multi") {
+    if (t >= rd.started_at) {
+      const gone = await many("SELECT user FROM members WHERE room=? AND left_at IS NULL AND user!=? AND last_seen<?", id, user, t - AWAY_MS);
+      for (const member of gone) await removeMember(id, member.user, t);
+      if (gone.length && (await one("SELECT status FROM rooms WHERE id=?", id)).status !== "active") return;
+      if (gone.length) rd = await one("SELECT * FROM rounds WHERE id=?", rd.id);
+    }
+    if (!rd.ended_at) {
+      const deadline = rd.started_at + ROUND_SECONDS[r.kind] * 1e3;
+      if (t >= deadline) await run("UPDATE rounds SET ended_at=?,outcome='timeout' WHERE id=? AND ended_at IS NULL", deadline, rd.id);
+      else {
+        const players = await many("SELECT user FROM members WHERE room=? AND left_at IS NULL", id), attempts = await many("SELECT user,correct,answer FROM attempts WHERE round=?", rd.id);
+        if (players.length && players.every((p) => lockedOut(r.kind, attempts.find((a) => a.user === p.user)))) await run("UPDATE rounds SET ended_at=?,outcome='no_correct' WHERE id=? AND ended_at IS NULL", t, rd.id);
+      }
+      rd = await one("SELECT * FROM rounds WHERE id=?", rd.id);
+    }
   }
   if (!rd.ended_at) return;
   if (r.mode === "solo" && !manual) return;
@@ -1797,9 +1830,11 @@ async function roomState(id, u) {
   if (rd) {
     const s = JSON.parse(rd.snapshot);
     const attempt = await one("SELECT correct,answer FROM attempts WHERE round=? AND user=?", rd.id, u.id);
-    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: pub(rd.winner), outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || wrongGuesses(attempt).count >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - wrongGuesses(attempt).count), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
+    round = { id: rd.id, number: rd.number, startedAt: rd.started_at, endedAt: rd.ended_at, winner: pub(rd.winner), outcome: rd.outcome, puzzle: publicPuzzle(s), solution: rd.ended_at ? solution(s) : null, explanation: rd.ended_at ? s.explanation : null, submitted: !!attempt && (r.kind === "mcq" || wrongGuesses(attempt).count >= 3), guessesLeft: r.kind === "mcq" ? null : Math.max(0, 3 - wrongGuesses(attempt).count), passed: passed(attempt), submittedChoice: attempt && r.kind === "mcq" && /^\d+$/.test(attempt.answer) ? Number(attempt.answer) : null, correctChoice: r.kind === "mcq" && rd.ended_at ? Number(s.answer) : null, deadline: r.mode === "multi" ? rd.started_at + ROUND_SECONDS[r.kind] * 1e3 : null };
   }
-  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total }, round, players: players.map((p) => ({ ...p, user: pub(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
+  const turns = new Set(rd && r.mode === "multi" && !rd.ended_at ? (await many("SELECT user,correct,answer FROM attempts WHERE round=?", rd.id)).filter((a) => lockedOut(r.kind, a)).map((a) => a.user) : []);
+  const staying = players.filter((p) => !p.forfeited);
+  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total, maxPlayers: MAX_PLAYERS, awayMs: AWAY_MS, forfeit: r.mode === "multi" && r.status === "finished" && staying.length === 1 && players.length > 1 }, round, players: players.map((p) => ({ ...p, user: pub(p.user), done: turns.has(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
 }
 async function submit(id, roundId, answer, u, skip = false) {
   await advance(id, u.id);
@@ -1844,7 +1879,21 @@ async function submit(id, roundId, answer, u, skip = false) {
   await batch(q);
   return { correct: false };
 }
-var STATS = "SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND NOT " + FORFEITED + ") AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND NOT " + FORFEITED + " AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
+async function passRound(id, roundId, u) {
+  await advance(id, u.id);
+  const r = await memberRoom(id, u.id);
+  if (r.mode !== "multi") throw new GameError("Passing is for matches with friends.");
+  const rd = await one("SELECT * FROM rounds WHERE room=? AND number=?", id, r.round);
+  if (!rd || rd.id !== roundId || r.status !== "active") throw new GameError("The round has changed.");
+  if (rd.ended_at) return { passed: false, closed: true };
+  const t = now();
+  if (!rd.started_at || t < rd.started_at) throw new GameError("The round has not started yet.");
+  const attempt = await one("SELECT correct,answer FROM attempts WHERE round=? AND user=?", rd.id, u.id);
+  if (lockedOut(r.kind, attempt)) return { passed: false };
+  await run("INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at", uid(), rd.id, u.id, r.kind === "mcq" ? PASS : "3:" + PASS, Math.min(t - rd.started_at, 2147483647), t);
+  return { passed: true };
+}
+var STATS = "SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND ((SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 OR EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND " + FORFEITED + ")) AND EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND NOT " + FORFEITED + ") AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND NOT " + FORFEITED + " AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
 async function playerStats(id) {
   return one(STATS, id, id, id, id, id, id);
 }
@@ -2091,6 +2140,8 @@ async function POST(req) {
         return json({ ...await submit(String(b.id), String(b.roundId), b.answer, u), state: await roomState(String(b.id), u) });
       case "skip":
         return json({ ...await submit(String(b.id), String(b.roundId), null, u, true), state: await roomState(String(b.id), u) });
+      case "pass":
+        return json({ ...await passRound(String(b.id), String(b.roundId), u), state: await roomState(String(b.id), u) });
       case "next":
         await advance(String(b.id), u.id, true);
         return json({ ok: true, state: await roomState(String(b.id), u) });
@@ -2500,7 +2551,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-03-remove-photo";
+var BACKEND_VERSION = "2026-12-04-match-rules";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });
@@ -2563,6 +2614,7 @@ async function maintain(sql) {
     await run("DELETE FROM rooms WHERE substr(host,1,2)='g_' AND mode='solo' AND updated_at<? AND NOT EXISTS(SELECT 1 FROM rounds r JOIN attempts a ON a.round=r.id WHERE r.room=rooms.id AND a.created_at>=?)", cutoff, cutoff);
     await run("DELETE FROM attempts WHERE substr(user,1,2)='g_' AND created_at<?", cutoff);
     await run("DELETE FROM account_erasure_jobs WHERE status='completed' AND completed_at<?", cutoff);
+    await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE mode='multi' AND status IN ('waiting','active') AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=rooms.id AND m.left_at IS NULL AND m.last_seen>=?)", Date.now(), Date.now() - 36e5);
     await pruneHealth();
   });
   return { ok: true, erasureJobsChecked: jobs.length, erasureJobsCompleted: completed, storageJobsChecked: files.length, storageJobsCompleted: filesCompleted };

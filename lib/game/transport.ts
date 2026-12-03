@@ -6,6 +6,7 @@ const clientErrors=[
  ['The game service is temporarily unavailable. Please try again.','خدمة اللعبة غير متاحة مؤقتًا. حاول مرة أخرى.'],
  ['Could not reach the game. Check your connection and try again.','تعذر الاتصال باللعبة. تحقق من اتصالك وحاول مرة أخرى.'],
  ['Could not complete the request. Please try again.','تعذر تنفيذ الطلب. حاول مرة أخرى.'],
+ ['You were away for more than 30 seconds, so you left this match.','غبت أكثر من 30 ثانية، فخرجت من هذه المباراة.'],
  ['Choose a photo up to 25 MB.','اختر صورة بحجم لا يتجاوز 25 ميغابايت.'],
 ] as const;
 

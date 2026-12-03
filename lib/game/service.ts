@@ -38,6 +38,13 @@ export async function requireAccount(){const u=await identity();if(!u.signed)thr
 export async function requireAdmin(){const u=await requireAccount();if(!await isAdmin(u.id))throw new GameError('Administrator access required.',403);return u;}
 function contentRow(r:any):Content{return {...r,choices:JSON.parse(r.choices),clues:JSON.parse(r.clues)};}
 export const MAX_OPEN_GAMES=20;
+export const MAX_PLAYERS=5;
+// How long a player's screen may stay silent during a match before they count as having left.
+export const AWAY_MS=30_000;
+const PASS='pass';
+const passed=(attempt:{correct:unknown;answer:unknown}|null|undefined)=>!!attempt&&!Number(attempt.correct)&&(attempt.answer===PASS||String(attempt.answer).endsWith(':'+PASS));
+// True when this player can do nothing more in the round.
+function lockedOut(kind:Kind,attempt:{correct:unknown;answer:unknown}|null|undefined){return !!attempt&&(kind==='mcq'||wrongGuesses(attempt).count>=3);}
 // Room codes are read aloud and typed on phones: six characters, none that look alike (no 0 O 1 I B 8 S 5 Z 2).
 const CODE_ALPHABET='ACDEFGHJKLMNPQRTUVWXY34679';
 function randomCode(){const bytes=new Uint32Array(6);crypto.getRandomValues(bytes);return Array.from(bytes,value=>CODE_ALPHABET[value%CODE_ALPHABET.length]).join('');}
@@ -54,19 +61,56 @@ export async function createRoom(kind:Kind,locale:Locale,mode:'solo'|'multi',u:A
  rows.forEach((c,i)=>q.push(['INSERT INTO rounds(id,room,number,content_id,snapshot,started_at) VALUES(?,?,?,?,?,?)',[uid(),id,i+1,c.id,JSON.stringify(snapshot(contentRow(c))),mode==='solo'&&i===0?t:null]]));await batch(q);return {id,code};
 }
 export async function joinRoom(code:string,u:Awaited<ReturnType<typeof identity>>){if(!u.signed)throw new GameError('Sign in to join a room.',401);code=tidyCode(code);const r=await one("SELECT * FROM rooms WHERE (code=? OR id=?) AND mode='multi'",code.toUpperCase(),code);if(!r)throw new GameError('Room not found.',404);const member=await one('SELECT * FROM members WHERE room=? AND user=?',r.id,u.id);if(member&&!member.left_at)return {id:r.id};if(r.status!=='waiting')throw new GameError('This match has already started.');
- await run("INSERT INTO members(room,user,joined_at,last_seen,left_at) SELECT ?,?,?,?,NULL WHERE (SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)<8 AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='waiting') ON CONFLICT(room,user) DO UPDATE SET left_at=NULL,last_seen=excluded.last_seen",r.id,u.id,now(),now(),r.id,r.id);
+ await run("INSERT INTO members(room,user,joined_at,last_seen,left_at) SELECT ?,?,?,?,NULL WHERE (SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)<? AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='waiting') ON CONFLICT(room,user) DO UPDATE SET left_at=NULL,last_seen=excluded.last_seen",r.id,u.id,now(),now(),r.id,MAX_PLAYERS,r.id);
  const added=await one('SELECT * FROM members WHERE room=? AND user=? AND left_at IS NULL',r.id,u.id);if(!added)throw new GameError('Room is full.');return {id:r.id};}
 // What an invited, signed-in friend sees before joining: who is hosting, which game, and how many are in.
-export async function inviteInfo(code:string,u:Awaited<ReturnType<typeof identity>>){if(!u.signed)throw new GameError('Sign in to join a room.',401);const r=await one("SELECT r.id,r.code,r.kind,r.locale,r.status,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players,EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND m.left_at IS NULL) AS member FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.code=? AND r.mode='multi'",u.id,tidyCode(code).toUpperCase());if(!r)throw new GameError('Room not found.',404);const member=!!r.member;return {id:member?r.id:null,code:r.code,kind:r.kind,locale:r.locale,hostName:r.host_name,players:r.players,member,state:member&&['waiting','active'].includes(r.status)?'member':r.status!=='waiting'?'started':r.players>=8?'full':'open'};}
-async function memberRoom(id:string,user:string){const r=await one('SELECT r.* FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=? AND m.left_at IS NULL',id,user);if(!r)throw new GameError('Join this room to continue.',403);return r;}
+export async function inviteInfo(code:string,u:Awaited<ReturnType<typeof identity>>){if(!u.signed)throw new GameError('Sign in to join a room.',401);const r=await one("SELECT r.id,r.code,r.kind,r.locale,r.status,COALESCE(p.name,'Player') AS host_name,(SELECT COUNT(*) FROM members m WHERE m.room=r.id AND m.left_at IS NULL) AS players,EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND m.left_at IS NULL) AS member FROM rooms r LEFT JOIN profiles p ON p.id=r.host WHERE r.code=? AND r.mode='multi'",u.id,tidyCode(code).toUpperCase());if(!r)throw new GameError('Room not found.',404);const member=!!r.member;return {id:member?r.id:null,code:r.code,kind:r.kind,locale:r.locale,hostName:r.host_name,players:r.players,member,state:member&&['waiting','active'].includes(r.status)?'member':r.status!=='waiting'?'started':r.players>=MAX_PLAYERS?'full':'open'};}
+async function memberRoom(id:string,user:string){const r=await one('SELECT r.*,m.left_at AS member_left FROM rooms r JOIN members m ON m.room=r.id WHERE r.id=? AND m.user=?',id,user);
+ // Someone who was at this table and is not any more gets told why, instead of being asked to join.
+ if(r?.member_left&&r.mode==='multi')throw new GameError('You are no longer in this match. Players who leave, or lose their connection for 30 seconds, are out.',403);
+ if(!r||r.member_left)throw new GameError('Join this room to continue.',403);return r;}
 export async function startRoom(id:string,user:string){const r=await memberRoom(id,user);if(r.host!==user)throw new GameError('Only the host can start the match.',403);if((await one('SELECT COUNT(*) AS n FROM members WHERE room=? AND left_at IS NULL',id)).n<2)throw new GameError('At least two players are needed.');const t=now()+3000;await batch([["UPDATE rooms SET status='active',round=1,updated_at=? WHERE id=? AND status='waiting'",[now(),id]],["UPDATE rounds SET started_at=? WHERE room=? AND number=1 AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND status='active')",[t,id,id]]]);}
-export async function leaveRoom(id:string,user:string){const r=await memberRoom(id,user);await run('UPDATE members SET left_at=? WHERE room=? AND user=?',now(),id,user);const other=await one('SELECT user FROM members WHERE room=? AND left_at IS NULL ORDER BY joined_at LIMIT 1',id);if(!other)await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE id=? AND status!='finished'",now(),id);else if(r.host===user)await run('UPDATE rooms SET host=? WHERE id=?',other.user,id);}
+export async function leaveRoom(id:string,user:string){await memberRoom(id,user);await removeMember(id,user,now());}
+// Takes a player out of a room, whether they pressed Leave or stayed disconnected too long.
+// A match needs two players: when one is left in a running match it ends there and that player takes it.
+async function removeMember(id:string,user:string,t:number){
+ await run('UPDATE members SET left_at=? WHERE room=? AND user=? AND left_at IS NULL',t,id,user);
+ const r=await one('SELECT * FROM rooms WHERE id=?',id),rest=await many('SELECT user FROM members WHERE room=? AND left_at IS NULL ORDER BY joined_at',id);
+ if(!rest.length){await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE id=? AND status!='finished'",t,id);return;}
+ if(r.host===user)await run('UPDATE rooms SET host=? WHERE id=?',rest[0].user,id);
+ // The departure is stamped just before the finish, so the leaver reads as having left before the end
+ // and the player who stayed can leave the results screen in the same instant without forfeiting.
+ if(r.mode==='multi'&&r.status==='active'&&rest.length===1)await batch([
+  ['UPDATE members SET left_at=? WHERE room=? AND user=?',[t-1,id,user]],
+  ["UPDATE rounds SET ended_at=?,outcome='forfeit' WHERE room=? AND number=? AND ended_at IS NULL",[t,id,r.round]],
+  ["UPDATE rooms SET status='finished',updated_at=? WHERE id=? AND status='active'",[t,id]],
+ ]);
+}
 export async function advance(id:string,user:string,manual=false){const r=await memberRoom(id,user);const t=now();await run('UPDATE members SET last_seen=? WHERE room=? AND user=? AND last_seen<?',t,id,user,t-(r.mode==='multi'?5000:3600000));
  // An active participant takes over an absent host after a grace period.
  if(r.mode==='multi')await run('UPDATE rooms SET host=? WHERE id=? AND host!=? AND EXISTS(SELECT 1 FROM members WHERE room=? AND user=rooms.host AND (last_seen<? OR left_at IS NOT NULL))',user,id,user,id,t-45000);
  if(r.status!=='active')return;
  let rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd?.started_at)return;
- if(r.mode==='multi'&&!rd.ended_at){if(t>=rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000)await run("UPDATE rounds SET ended_at=?,outcome='timeout' WHERE id=? AND ended_at IS NULL",t,rd.id);else if(r.kind==='mcq')await run("UPDATE rounds SET ended_at=?,outcome='no_correct' WHERE id=? AND ended_at IS NULL AND (SELECT COUNT(*) FROM attempts WHERE round=?)>=(SELECT COUNT(*) FROM members WHERE room=? AND left_at IS NULL)",t,rd.id,rd.id,id);rd=await one('SELECT * FROM rounds WHERE id=?',rd.id);}
+ if(r.mode==='multi'){
+  // Someone whose screen has been silent for 30 seconds of play has left the match. Whoever is still here notices.
+  if(t>=rd.started_at){
+   const gone=await many('SELECT user FROM members WHERE room=? AND left_at IS NULL AND user!=? AND last_seen<?',id,user,t-AWAY_MS);
+   for(const member of gone)await removeMember(id,member.user,t);
+   if(gone.length&&(await one('SELECT status FROM rooms WHERE id=?',id)).status!=='active')return;
+   if(gone.length)rd=await one('SELECT * FROM rounds WHERE id=?',rd.id);
+  }
+  if(!rd.ended_at){
+   const deadline=rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000;
+   // The round closes at its deadline, not at whenever a screen next asks, so a late poll adds no waiting.
+   if(t>=deadline)await run("UPDATE rounds SET ended_at=?,outcome='timeout' WHERE id=? AND ended_at IS NULL",deadline,rd.id);
+   else{
+    // Nobody still at the table can answer: out of guesses, answered the quiz, or passed. No point waiting for the clock.
+    const players=await many('SELECT user FROM members WHERE room=? AND left_at IS NULL',id),attempts=await many('SELECT user,correct,answer FROM attempts WHERE round=?',rd.id);
+    if(players.length&&players.every(p=>lockedOut(r.kind as Kind,attempts.find(a=>a.user===p.user))))await run("UPDATE rounds SET ended_at=?,outcome='no_correct' WHERE id=? AND ended_at IS NULL",t,rd.id);
+   }
+   rd=await one('SELECT * FROM rounds WHERE id=?',rd.id);
+  }
+ }
  if(!rd.ended_at)return;
  if(r.mode==='solo'&&!manual)return;
  if(r.mode==='multi'&&t<rd.ended_at+6000)return;
@@ -80,8 +124,12 @@ export async function advance(id:string,user:string,manual=false){const r=await 
 // cannot take the match. Leaving the results screen afterwards changes nothing. Expects members as m and rooms as r.
 const FORFEITED="(m.left_at IS NOT NULL AND NOT (r.status='finished' AND m.left_at>=r.updated_at))";
 export function publicId(room:string,user:string|null|undefined){return user?'p_'+createHash('sha256').update(room+'\n'+user).digest('hex').slice(0,24):null;}
-export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);const players=(await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins,CASE WHEN "+FORFEITED+" THEN 1 ELSE 0 END AS forfeited FROM members m JOIN rooms r ON r.id=m.room LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY forfeited,wins DESC,m.joined_at",id)).map(p=>({...p,forfeited:!!p.forfeited}));const pub=(user:string|null)=>publicId(id,user);let round=null;if(rd){const s=JSON.parse(rd.snapshot) as Snapshot;const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);round={id:rd.id,number:rd.number,startedAt:rd.started_at,endedAt:rd.ended_at,winner:pub(rd.winner),outcome:rd.outcome,puzzle:publicPuzzle(s),solution:rd.ended_at?solution(s):null,explanation:rd.ended_at?s.explanation:null,submitted:!!attempt&&(r.kind==='mcq'||wrongGuesses(attempt).count>=3),guessesLeft:r.kind==='mcq'?null:Math.max(0,3-wrongGuesses(attempt).count),submittedChoice:attempt&&r.kind==='mcq'&&/^\d+$/.test(attempt.answer)?Number(attempt.answer):null,correctChoice:r.kind==='mcq'&&rd.ended_at?Number(s.answer):null,deadline:r.mode==='multi'?rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000:null};}
- return {room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total},round,players:players.map(p=>({...p,user:pub(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
+export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);const players=(await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins,CASE WHEN "+FORFEITED+" THEN 1 ELSE 0 END AS forfeited FROM members m JOIN rooms r ON r.id=m.room LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY forfeited,wins DESC,m.joined_at",id)).map(p=>({...p,forfeited:!!p.forfeited}));const pub=(user:string|null)=>publicId(id,user);let round=null;if(rd){const s=JSON.parse(rd.snapshot) as Snapshot;const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);round={id:rd.id,number:rd.number,startedAt:rd.started_at,endedAt:rd.ended_at,winner:pub(rd.winner),outcome:rd.outcome,puzzle:publicPuzzle(s),solution:rd.ended_at?solution(s):null,explanation:rd.ended_at?s.explanation:null,submitted:!!attempt&&(r.kind==='mcq'||wrongGuesses(attempt).count>=3),guessesLeft:r.kind==='mcq'?null:Math.max(0,3-wrongGuesses(attempt).count),passed:passed(attempt),submittedChoice:attempt&&r.kind==='mcq'&&/^\d+$/.test(attempt.answer)?Number(attempt.answer):null,correctChoice:r.kind==='mcq'&&rd.ended_at?Number(s.answer):null,deadline:r.mode==='multi'?rd.started_at+ROUND_SECONDS[r.kind as Kind]*1000:null};}
+ // Who has nothing left to do this round (answered, out of guesses or passed). It says nothing about what they answered.
+ const turns=new Set<string>(rd&&r.mode==='multi'&&!rd.ended_at?(await many('SELECT user,correct,answer FROM attempts WHERE round=?',rd.id)).filter(a=>lockedOut(r.kind as Kind,a)).map(a=>a.user):[]);
+ // One player left standing after the others walked away: that player takes the match whatever the score.
+ const staying=players.filter(p=>!p.forfeited);
+ return {room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total,maxPlayers:MAX_PLAYERS,awayMs:AWAY_MS,forfeit:r.mode==='multi'&&r.status==='finished'&&staying.length===1&&players.length>1},round,players:players.map(p=>({...p,user:pub(p.user),done:turns.has(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
 }
 export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<ReturnType<typeof identity>>,skip=false){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd||rd.id!==roundId||r.status!=='active')throw new GameError('The round has changed.');if(rd.ended_at)return {correct:rd.winner===u.id,closed:true};const t=now();if(!rd.started_at||t<rd.started_at)throw new GameError('The round has not started yet.');if(skip&&(r.mode!=='solo'||!u.signed))throw new GameError('Skips are available in signed-in solo play.');const s=JSON.parse(rd.snapshot) as Snapshot;
  if(r.kind==='mcq'&&await one('SELECT id FROM attempts WHERE round=? AND user=?',rd.id,u.id))throw new GameError('You have already answered this round.');
@@ -104,7 +152,15 @@ export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<R
  if(correct){const q:[string,any[]][]=[['UPDATE rounds SET ended_at=?,winner=?,outcome=\'solved\',nonce=? WHERE id=? AND ended_at IS NULL AND started_at<=?',[t,u.id,nonce,rd.id,t]],['INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) SELECT ?,?,?,1,?,?,? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND nonce=?) ON CONFLICT(round,user) DO UPDATE SET correct=1,answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at',[uid(),rd.id,u.id,JSON.stringify(answer),elapsed,t,rd.id,nonce]]];if(u.signed&&!prior)q.push(["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) SELECT ?,?,?,'Correct answer',? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND nonce=?)",['reward:'+rd.id,u.id,reward(elapsed),t,rd.id,nonce]]);await batch(q);const won=(await one('SELECT nonce FROM rounds WHERE id=?',rd.id))?.nonce===nonce;return {correct:won,reward:won&&u.signed&&!prior?reward(elapsed):0};}
  const q:[string,any[]][]=[['INSERT OR IGNORE INTO attempts(id,round,user,correct,answer,elapsed,created_at) SELECT ?,?,?,0,?,?,? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND ended_at IS NULL)',[uid(),rd.id,u.id,JSON.stringify(answer),elapsed,t,rd.id]]];if(r.mode==='solo')q.push(["UPDATE rounds SET ended_at=?,outcome='incorrect' WHERE id=? AND ended_at IS NULL",[t,rd.id]]);await batch(q);return {correct:false};
 }
-const STATS="SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND NOT "+FORFEITED+") AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND NOT "+FORFEITED+" AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
+// In a match a player may give up on a round. It uses up their turn; when everyone at the table has, the round
+// closes at once with no winner and the answer is shown. The puzzle does not come back.
+export async function passRound(id:string,roundId:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);if(r.mode!=='multi')throw new GameError('Passing is for matches with friends.');const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd||rd.id!==roundId||r.status!=='active')throw new GameError('The round has changed.');if(rd.ended_at)return {passed:false,closed:true};const t=now();if(!rd.started_at||t<rd.started_at)throw new GameError('The round has not started yet.');
+ const attempt=await one('SELECT correct,answer FROM attempts WHERE round=? AND user=?',rd.id,u.id);
+ if(lockedOut(r.kind as Kind,attempt))return {passed:false};
+ await run('INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) VALUES(?,?,?,0,?,?,?) ON CONFLICT(round,user) DO UPDATE SET answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at',uid(),rd.id,u.id,r.kind==='mcq'?PASS:'3:'+PASS,Math.min(t-rd.started_at,2147483647),t);
+ return {passed:true};
+}
+const STATS="SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND ((SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 OR EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND "+FORFEITED+")) AND EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND NOT "+FORFEITED+") AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND NOT "+FORFEITED+" AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
 export async function playerStats(id:string):Promise<{solved:number;games:number;wins:number}>{return one(STATS,id,id,id,id,id,id);}
 // What one player may see of another: only someone at the same table, and only these fields.
 export async function roomPlayer(id:string,playerId:string,u:Awaited<ReturnType<typeof identity>>){await memberRoom(id,u.id);// The caller names a player by the room label it was given, never by account id.

@@ -59,6 +59,8 @@ async function maintain(sql:Connection) {
     await run("DELETE FROM rooms WHERE substr(host,1,2)='g_' AND mode='solo' AND updated_at<? AND NOT EXISTS(SELECT 1 FROM rounds r JOIN attempts a ON a.round=r.id WHERE r.room=rooms.id AND a.created_at>=?)",cutoff,cutoff);
     await run("DELETE FROM attempts WHERE substr(user,1,2)='g_' AND created_at<?",cutoff);
     await run("DELETE FROM account_erasure_jobs WHERE status='completed' AND completed_at<?",cutoff);
+    // A match everyone walked away from without pressing Leave would otherwise stay open, and offered as a game to resume, for ever.
+    await run("UPDATE rooms SET status='abandoned',updated_at=? WHERE mode='multi' AND status IN ('waiting','active') AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=rooms.id AND m.left_at IS NULL AND m.last_seen>=?)",Date.now(),Date.now()-3600_000);
     await pruneHealth();
   });
   return {ok:true,erasureJobsChecked:jobs.length,erasureJobsCompleted:completed,storageJobsChecked:files.length,storageJobsCompleted:filesCompleted};

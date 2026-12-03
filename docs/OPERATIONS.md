@@ -120,6 +120,20 @@ Match wins are counted when read, so matches already played are re-counted under
 
 No database change. Settings has a Remove photo button: the avatar upload endpoint accepts `remove=1`, clears `profiles.avatar` and deletes the stored file once the change commits. Against an older backend the button answers with the "Choose an image" message and changes nothing, so deploy the backend before or with the frontend.
 
+## Match rules (`2026-12-04-match-rules`)
+
+No database change. These came from a two-player session on 3 December 2026 in which a hard word left both players waiting out the clock, and a match carried on after one player had gone.
+
+- **A round ends as soon as nobody can answer.** In every game, when each player still at the table has answered the quiz, used three guesses or skipped, the round closes with no winner and shows the answer. Before, only Multiple Choice did this.
+- **Skip round.** In a match a player can give up the round (`pass`). It is final for that round and scores nothing. The puzzle does not come back.
+- **Deadlines are exact.** A timed-out round is stamped at its deadline, not at whenever a screen next polled, so a late poll no longer stretches the round.
+- **A match needs two players.** When a player leaves a running match and one remains, the match finishes and the remaining player takes it whatever the score. With two or more remaining it carries on.
+- **30 seconds away is a departure.** A player whose screen has not polled for 30 seconds of play is removed, noticed by whoever is still polling. A phone that locks or switches app for that long drops its player; they are told why when they return and cannot rejoin a started match.
+- **Tables seat five**, down from eight.
+- The daily maintenance run marks as abandoned any match that nobody has polled for an hour, so it stops being offered as a game to resume.
+
+Rollback: redeploy the previous backend commit. Matches in progress during a rollback keep whatever state they reached.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.
