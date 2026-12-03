@@ -4,7 +4,7 @@ import {BookOpen,Trophy} from 'lucide-react';
 import {useEffect,useState} from 'react';
 import {api,avatar,badgeName,gameErrorText,type Player,type Props} from './shared';
 
-type Card={name:string;username:string|null;avatar:string|null;solved:number;wins:number};
+type Card={name:string;avatar:string|null;solved:number;wins:number};
 
 // A small card for someone at the same table. The backend answers only for
 // members of this room and returns nothing beyond what is shown here.
@@ -23,10 +23,7 @@ export function PlayerCard({roomId,player,onClose,returnFocus,t}:{roomId:string;
   return <Dialog open={!!player} onOpenChange={open=>{if(!open)onClose()}}>
     <DialogContent style={{maxWidth:380}} onCloseAutoFocus={event=>{if(returnFocus){event.preventDefault();returnFocus()}}}>
       <DialogHeader>
-        <div className="flex-row">{player&&avatar({name:player.name,avatar:card?.avatar??player.avatar})}<div>
-          <DialogTitle>{card?.name||player?.name}</DialogTitle>
-          {card?.username&&<p className="muted" dir="ltr" style={{fontSize:14}}>@{card.username}</p>}
-        </div></div>
+        <div className="flex-row">{player&&avatar({name:player.name,avatar:card?.avatar??player.avatar})}<DialogTitle>{card?.name||player?.name}</DialogTitle></div>
         <DialogDescription>{t('Player at this table','لاعب على هذه الطاولة')}</DialogDescription>
       </DialogHeader>
       {current?.error?<p className="notice error" role="alert">{gameErrorText(current.error,t)}</p>

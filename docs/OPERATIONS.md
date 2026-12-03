@@ -94,6 +94,12 @@ Avatars stored before this release were saved byte for byte. After the backend i
 
 The service-role key is used only in that shell. Do not add it to Netlify or commit it.
 
+## One public name (`2026-12-02-one-name`)
+
+No database change. The display name is the only public name. `profiles.username` stays in the database with its stored values, and the backend no longer reads or writes it: it is gone from the profile form, the player card, the room-player response and the admin player list. A player's own data export still includes the stored value.
+
+Either release order is safe. Until the backend is updated, the new frontend sends the stored username back unchanged when a profile is saved, so the older backend does not blank it. Remove that pass-through from `components/hikmah/profile-form.tsx` once the backend release is confirmed.
+
 ## Signup protection rollout
 
 The production release includes migration `20261122181220_require_verified_email_signup`. Apply it before enabling the Supabase **Before User Created** hook. The migration installs the function and its grants. Enabling the hook is a separate Auth dashboard action.

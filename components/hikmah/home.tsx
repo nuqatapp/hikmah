@@ -4,6 +4,7 @@ import {useRouter} from 'next/navigation';
 import {type Kind,type Locale} from '@/lib/game/rules';
 import {ArrowRight,Check,Coins,Globe,User,Users} from 'lucide-react';
 import {useState} from 'react';
+import {HowToPlay} from './how-to-play';
 import {api,isActiveGameConflict,kinds,PuzzleLanguagePicker,StartGameError,title,type ActiveGame,type Props} from './shared';
 
 export function GameArt({kind,locale}:{kind:Kind;locale:Locale}) {
@@ -57,7 +58,7 @@ export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguag
    <p className="mode-detail muted">{mode==='multi'?t('Share a room code. Play 5 rounds, and the first correct answer wins each round.','شارك رمز الغرفة مع أصحابك. العبوا 5 جولات، وأول إجابة صحيحة تفوز بالجولة.'):t('10 puzzles at your own pace.','10 ألغاز على راحتك.')}</p>
    {error&&<div className="notice error start-error" role="alert"><StartGameError error={error} t={t} active={active}/></div>}
    <div className="games">{kinds.map((kind,i)=><article className="game-card" key={kind}>
-    <GameArt kind={kind} locale={locale}/><div className="card-body"><h3>{title(kind,locale)}</h3><p>{[t('Choose and arrange the missing letters to complete a proverb.','اختر الحروف الناقصة ورتّبها عشان تكتمل الحكمة.'),t('Read the question and choose the correct answer.','اقرأ السؤال واختر الإجابة الصحيحة من الخيارات.'),t('Match numbers with letters to reveal the hidden wisdom.','اربط الأرقام بالحروف واكتشف الحكمة المخفية.')][i]}</p><div className="card-foot"><button className="play-link" disabled={!!busy} onClick={()=>start(kind)}>{busy===kind?t('Preparing…','جارٍ التحضير…'):mode==='multi'?t('Create room','أنشئ غرفة'):t('Play','العب')}<ArrowRight size={17}/></button></div></div>
+    <GameArt kind={kind} locale={locale}/><div className="card-body"><h3>{title(kind,locale)}</h3><p>{[t('Choose and arrange the missing letters to complete a proverb.','اختر الحروف الناقصة ورتّبها عشان تكتمل الحكمة.'),t('Read the question and choose the correct answer.','اقرأ السؤال واختر الإجابة الصحيحة من الخيارات.'),t('Match numbers with letters to reveal the hidden wisdom.','اربط الأرقام بالحروف واكتشف الحكمة المخفية.')][i]}</p><div className="card-foot"><button className="play-link" disabled={!!busy} onClick={()=>start(kind)}>{busy===kind?t('Preparing…','جارٍ التحضير…'):mode==='multi'?t('Create room','أنشئ غرفة'):t('Play','العب')}<ArrowRight size={17}/></button><HowToPlay t={t}/></div></div>
    </article>)}</div>
   </section>
   <section className="home-notes" aria-labelledby="progress-heading">

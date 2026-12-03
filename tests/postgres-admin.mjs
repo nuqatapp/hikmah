@@ -147,7 +147,7 @@ try{
   const cardResponse=await request(admin,'room-player',null,{id:match.id,player:player.id});
   assert.equal(cardResponse.status,200);
   const card=(await cardResponse.json()).player;
-  assert.deepEqual(Object.keys(card).sort(),['avatar','name','solved','username','wins']);
+  assert.deepEqual(Object.keys(card).sort(),['avatar','name','solved','wins']);
   assert.equal(card.name,'CI player');assert.equal(card.solved,1);
   assert.equal((await request(guest,'room-player',null,{id:match.id,player:player.id})).status,403);
   assert.equal((await request(admin,'room-player',null,{id:match.id,player:'sb_33333333-3333-4333-8333-333333333333'})).status,404);
