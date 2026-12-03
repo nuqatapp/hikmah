@@ -1783,6 +1783,7 @@ async function advance(id, user, manual = false) {
   }
   await batch([["UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status='active'", [t, id, r.round]], ["UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)", [t + (r.mode === "multi" ? 2e3 : 0), id, r.round + 1, id, r.round + 1]]]);
 }
+var FORFEITED = "(m.left_at IS NOT NULL AND NOT (r.status='finished' AND m.left_at>=r.updated_at))";
 function publicId(room, user) {
   return user ? "p_" + createHash("sha256").update(room + "\n" + user).digest("hex").slice(0, 24) : null;
 }
@@ -1790,7 +1791,7 @@ async function roomState(id, u) {
   await advance(id, u.id);
   const r = await memberRoom(id, u.id);
   const rd = await one("SELECT * FROM rounds WHERE room=? AND number=?", id, r.round);
-  const players = await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins FROM members m LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY wins DESC,m.joined_at", id);
+  const players = (await many("SELECT m.user,m.last_seen,m.left_at,COALESCE(p.name,'Guest') AS name,p.avatar,(SELECT COUNT(*) FROM rounds rr WHERE rr.room=m.room AND rr.winner=m.user) AS wins,CASE WHEN " + FORFEITED + " THEN 1 ELSE 0 END AS forfeited FROM members m JOIN rooms r ON r.id=m.room LEFT JOIN profiles p ON p.id=m.user WHERE m.room=? ORDER BY forfeited,wins DESC,m.joined_at", id)).map((p) => ({ ...p, forfeited: !!p.forfeited }));
   const pub = (user) => publicId(id, user);
   let round = null;
   if (rd) {
@@ -1843,9 +1844,9 @@ async function submit(id, roundId, answer, u, skip = false) {
   await batch(q);
   return { correct: false };
 }
-var STATS = "SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
+var STATS = "SELECT (SELECT COUNT(*) FROM attempts WHERE user=? AND correct=1) AS solved,(SELECT COUNT(*) FROM members WHERE user=?) AS games,(SELECT COUNT(*) FROM rooms r WHERE r.mode='multi' AND r.status='finished' AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?)>0 AND EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user=? AND NOT " + FORFEITED + ") AND NOT EXISTS(SELECT 1 FROM members m WHERE m.room=r.id AND m.user!=? AND NOT " + FORFEITED + " AND (SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=m.user)>=(SELECT COUNT(*) FROM rounds WHERE room=r.id AND winner=?))) AS wins";
 async function playerStats(id) {
-  return one(STATS, id, id, id, id, id);
+  return one(STATS, id, id, id, id, id, id);
 }
 async function roomPlayer(id, playerId, u) {
   await memberRoom(id, u.id);
@@ -2493,7 +2494,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-03-public-ids";
+var BACKEND_VERSION = "2026-12-03-leaver-forfeit";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

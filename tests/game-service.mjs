@@ -64,6 +64,43 @@ await assert.rejects(()=>s.roomPlayer(table.id,bLabel,mapped),error=>error.statu
 await assert.rejects(()=>s.roomPlayer(table.id,bLabel,guest),error=>error.status===403);
 await assert.rejects(()=>s.roomPlayer(table.id,s.publicId(table.id,mapped.id),a),error=>error.status===404,'a profile outside the room cannot be looked up');
 assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved','wins']);
+// Leaving before the end gives up the match. The rounds already won stay on the board, but the leaver cannot win.
+async function matchWithLeaver(stayerWinsOne){
+ const m=await s.createRoom('mcq','en','multi',a);await s.joinRoom(m.code,b);await s.startRoom(m.id,a.id);
+ for(let n=1;n<=5;n++){
+  clock+=4000;const st=await s.roomState(m.id,a),rd=await s.one('SELECT * FROM rounds WHERE id=?',st.round.id),snap=JSON.parse(rd.snapshot);
+  assert.equal(st.round.number,n);
+  if(n===1){assert((await s.submit(m.id,rd.id,solve(snap),b)).correct);}
+  else if(n===2&&stayerWinsOne){assert((await s.submit(m.id,rd.id,solve(snap),a)).correct);}
+  else{assert.equal((await s.submit(m.id,rd.id,(Number(snap.answer)+1)%snap.choices.length,a)).correct,false);
+   // Everyone still at the table has answered, so the next poll closes the round.
+   assert.equal((await s.roomState(m.id,a)).round.outcome,'no_correct');}
+  clock+=6100;
+  // Bob takes round 1, then walks away while the match is still running.
+  if(n===1){await s.advance(m.id,b.id);await s.leaveRoom(m.id,b.id);}
+  await s.roomState(m.id,a);
+ }
+ return m;
+}
+{
+ const before={a:(await s.playerStats(a.id)).wins,b:(await s.playerStats(b.id)).wins};
+ // One round each: before this rule it was a draw, or a win for the leaver when the stayer won nothing.
+ const m=await matchWithLeaver(true),st=await s.roomState(m.id,a);
+ assert.equal(st.room.status,'finished');
+ assert.deepEqual(st.players.map(p=>[p.name,p.wins,p.forfeited]),[['Alice',1,false],['Bob',1,true]],'the player who stayed is listed first; the leaver keeps the round but is marked');
+ assert.equal((await s.playerStats(a.id)).wins,before.a+1,'the player who stayed takes the match');
+ assert.equal((await s.playerStats(b.id)).wins,before.b,'the leaver does not');
+ // Leaving the results screen afterwards is not a forfeit.
+ await s.leaveRoom(m.id,a.id);
+ assert.equal((await s.playerStats(a.id)).wins,before.a+1);
+ assert.equal((await s.one("SELECT CASE WHEN m.left_at IS NOT NULL AND NOT (r.status='finished' AND m.left_at>=r.updated_at) THEN 1 ELSE 0 END AS f FROM members m JOIN rooms r ON r.id=m.room WHERE m.room=? AND m.user=?",m.id,a.id)).f,0);
+ // The leaver won the only round: nobody takes the match.
+ const none=await matchWithLeaver(false),end=await s.roomState(none.id,a);
+ assert.equal(end.room.status,'finished');
+ assert.deepEqual(end.players.map(p=>[p.name,p.wins,p.forfeited]),[['Alice',0,false],['Bob',1,true]]);
+ assert.equal((await s.playerStats(a.id)).wins,before.a+1);assert.equal((await s.playerStats(b.id)).wins,before.b,'a leaver never takes the match');
+ await s.leaveRoom(none.id,a.id);
+}
 // Invites: friendly six-character codes, a join card for signed-in friends, and old eight-character codes still work.
 assert.match(table.code,/^[ACDEFGHJKLMNPQRTUVWXY34679]{6}$/);
 const invited=await s.inviteInfo(' '+table.code.toLowerCase().slice(0,3)+'-'+table.code.toLowerCase().slice(3)+' ',mapped);
@@ -132,5 +169,5 @@ assert.equal((await s.roomState(code.id,guest)).round.guessesLeft,1);
 assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,0);
 assert.equal((await s.roomState(code.id,guest)).round.outcome,'incorrect');
 await s.leaveRoom(code.id,guest.id);
-console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','timeout','host recovery','skip charging','fresh migration']}));
+console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','leaver forfeits the match','timeout','host recovery','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}
