@@ -61,9 +61,6 @@ var gameErrors = {
   image_dimensions: ["Crop the photo to 512 by 512 pixels or smaller.", "\u0642\u0635 \u0627\u0644\u0635\u0648\u0631\u0629 \u0625\u0644\u0649 512 \u0641\u064A 512 \u0628\u0643\u0633\u0644 \u0623\u0648 \u0623\u0635\u063A\u0631."],
   image_metadata: ["This photo could not be cleaned of hidden details. Try another one.", "\u062A\u0639\u0630\u0631 \u062A\u0646\u0638\u064A\u0641 \u0647\u0630\u0647 \u0627\u0644\u0635\u0648\u0631\u0629 \u0645\u0646 \u0627\u0644\u0628\u064A\u0627\u0646\u0627\u062A \u0627\u0644\u0645\u062E\u0641\u064A\u0629. \u062C\u0631\u0651\u0628 \u0635\u0648\u0631\u0629 \u0623\u062E\u0631\u0649."],
   match_left: ["You are no longer in this match. Players who leave, or lose their connection for 2 minutes, are out.", "\u0644\u0645 \u062A\u0639\u062F \u0641\u064A \u0647\u0630\u0647 \u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629. \u0645\u0646 \u064A\u063A\u0627\u062F\u0631\u060C \u0623\u0648 \u064A\u0646\u0642\u0637\u0639 \u0627\u062A\u0635\u0627\u0644\u0647 \u062F\u0642\u064A\u0642\u062A\u064A\u0646\u060C \u064A\u062E\u0631\u062C \u0645\u0646\u0647\u0627."],
-  host_only_remove: ["Only the host can end the wait for a player.", "\u0627\u0644\u0645\u0636\u064A\u0641 \u0641\u0642\u0637 \u064A\u0633\u062A\u0637\u064A\u0639 \u0625\u0646\u0647\u0627\u0621 \u0627\u0646\u062A\u0638\u0627\u0631 \u0644\u0627\u0639\u0628."],
-  still_connected: ["That player is still connected.", "\u0647\u0630\u0627 \u0627\u0644\u0644\u0627\u0639\u0628 \u0645\u0627 \u0632\u0627\u0644 \u0645\u062A\u0635\u0644\u0627\u064B."],
-  no_match_running: ["There is no match in progress.", "\u0644\u0627 \u062A\u0648\u062C\u062F \u0645\u0628\u0627\u0631\u0627\u0629 \u062C\u0627\u0631\u064A\u0629."],
   pass_multi_only: ["Passing is for matches with friends.", "\u0627\u0644\u062A\u062E\u0637\u064A \u0627\u0644\u062C\u0645\u0627\u0639\u064A \u0644\u0644\u0639\u0628 \u0645\u0639 \u0627\u0644\u0623\u0635\u062F\u0642\u0627\u0621 \u0641\u0642\u0637."],
   over_request_rate_limit: ["Too many requests. Try again later.", "\u0637\u0644\u0628\u0627\u062A \u0643\u062B\u064A\u0631\u0629. \u062D\u0627\u0648\u0644 \u0644\u0627\u062D\u0642\u064B\u0627."]
 };
@@ -1726,7 +1723,6 @@ function contentRow(r) {
 var MAX_OPEN_GAMES = 20;
 var MAX_PLAYERS = 5;
 var AWAY_MS = 12e4;
-var HOST_REMOVE_MS = 1e4;
 var PASS = "pass";
 var passed = (attempt) => !!attempt && !Number(attempt.correct) && (attempt.answer === PASS || String(attempt.answer).endsWith(":" + PASS));
 function lockedOut(kind, attempt) {
@@ -1815,7 +1811,7 @@ async function advance(id, user, manual = false) {
   const r = await memberRoom(id, user);
   const t = now();
   await run("UPDATE members SET last_seen=? WHERE room=? AND user=? AND last_seen<?", t, id, user, t - (r.mode === "multi" ? 5e3 : 36e5));
-  if (r.mode === "multi" && r.status === "waiting") await run("UPDATE rooms SET host=? WHERE id=? AND host!=? AND EXISTS(SELECT 1 FROM members WHERE room=? AND user=rooms.host AND (last_seen<? OR left_at IS NOT NULL))", user, id, user, id, t - 45e3);
+  if (r.mode === "multi") await run("UPDATE rooms SET host=? WHERE id=? AND host!=? AND EXISTS(SELECT 1 FROM members WHERE room=? AND user=rooms.host AND (last_seen<? OR left_at IS NOT NULL))", user, id, user, id, t - 45e3);
   if (r.status !== "active") return;
   let rd = await one("SELECT * FROM rounds WHERE room=? AND number=?", id, r.round);
   if (!rd?.started_at) return;
@@ -1863,7 +1859,7 @@ async function roomState(id, u) {
   }
   const turns = new Set(rd && r.mode === "multi" && !rd.ended_at ? (await many("SELECT user,correct,answer FROM attempts WHERE round=?", rd.id)).filter((a) => lockedOut(r.kind, a)).map((a) => a.user) : []);
   const staying = players.filter((p) => !p.forfeited);
-  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total, maxPlayers: MAX_PLAYERS, awayMs: AWAY_MS, hostRemoveMs: HOST_REMOVE_MS, forfeit: r.mode === "multi" && r.status === "finished" && staying.length === 1 && players.length > 1 }, round, players: players.map((p) => ({ ...p, user: pub(p.user), done: turns.has(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
+  return { room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total, maxPlayers: MAX_PLAYERS, awayMs: AWAY_MS, forfeit: r.mode === "multi" && r.status === "finished" && staying.length === 1 && players.length > 1 }, round, players: players.map((p) => ({ ...p, user: pub(p.user), done: turns.has(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
 }
 async function submit(id, roundId, answer, u, skip = false) {
   await advance(id, u.id);
@@ -1907,16 +1903,6 @@ async function submit(id, roundId, answer, u, skip = false) {
   if (r.mode === "solo") q.push(["UPDATE rounds SET ended_at=?,outcome='incorrect' WHERE id=? AND ended_at IS NULL", [t, rd.id]]);
   await batch(q);
   return { correct: false };
-}
-async function removeAway(id, player, u) {
-  await advance(id, u.id);
-  const r = await memberRoom(id, u.id);
-  if (r.mode !== "multi" || r.status !== "active") throw new GameError("There is no match in progress.");
-  if (r.host !== u.id) throw new GameError("Only the host can end the wait for a player.", 403);
-  const t = now(), target = (await many("SELECT user,last_seen FROM members WHERE room=? AND left_at IS NULL", id)).find((m) => publicId(id, m.user) === player);
-  if (!target || target.user === u.id) throw new GameError("Player not found.", 404);
-  if (target.last_seen > t - HOST_REMOVE_MS) throw new GameError("That player is still connected.");
-  await removeMember(id, target.user, t);
 }
 async function passRound(id, roundId, u) {
   await advance(id, u.id);
@@ -2181,9 +2167,6 @@ async function POST(req) {
         return json({ ...await submit(String(b.id), String(b.roundId), null, u, true), state: await roomState(String(b.id), u) });
       case "pass":
         return json({ ...await passRound(String(b.id), String(b.roundId), u), state: await roomState(String(b.id), u) });
-      case "remove-away":
-        await removeAway(String(b.id), String(b.player || ""), u);
-        return json({ ok: true, state: await roomState(String(b.id), u) });
       case "next":
         await advance(String(b.id), u.id, true);
         return json({ ok: true, state: await roomState(String(b.id), u) });

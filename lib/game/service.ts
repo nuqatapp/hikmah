@@ -41,8 +41,6 @@ export const MAX_OPEN_GAMES=20;
 export const MAX_PLAYERS=5;
 // How long a player's screen may stay silent during a match before they count as having left.
 export const AWAY_MS=120_000;
-// The host need not wait that long: once a player has been silent this long, the host may take them out.
-export const HOST_REMOVE_MS=10_000;
 const PASS='pass';
 const passed=(attempt:{correct:unknown;answer:unknown}|null|undefined)=>!!attempt&&!Number(attempt.correct)&&(attempt.answer===PASS||String(attempt.answer).endsWith(':'+PASS));
 // True when this player can do nothing more in the round.
@@ -91,10 +89,8 @@ async function removeMember(id:string,user:string,t:number){
  ]);
 }
 export async function advance(id:string,user:string,manual=false){const r=await memberRoom(id,user);const t=now();await run('UPDATE members SET last_seen=? WHERE room=? AND user=? AND last_seen<?',t,id,user,t-(r.mode==='multi'?5000:3600000));
- // Before the match starts, someone present takes over from an absent host so the table is not stuck waiting.
- // During a match the host role moves only when the host actually leaves or is removed: otherwise a guest
- // could become host after 45 seconds and end the two minute wait early.
- if(r.mode==='multi'&&r.status==='waiting')await run('UPDATE rooms SET host=? WHERE id=? AND host!=? AND EXISTS(SELECT 1 FROM members WHERE room=? AND user=rooms.host AND (last_seen<? OR left_at IS NOT NULL))',user,id,user,id,t-45000);
+ // An active participant takes over an absent host after a grace period.
+ if(r.mode==='multi')await run('UPDATE rooms SET host=? WHERE id=? AND host!=? AND EXISTS(SELECT 1 FROM members WHERE room=? AND user=rooms.host AND (last_seen<? OR left_at IS NOT NULL))',user,id,user,id,t-45000);
  if(r.status!=='active')return;
  let rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd?.started_at)return;
  if(r.mode==='multi'){
@@ -135,7 +131,7 @@ export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>
  const turns=new Set<string>(rd&&r.mode==='multi'&&!rd.ended_at?(await many('SELECT user,correct,answer FROM attempts WHERE round=?',rd.id)).filter(a=>lockedOut(r.kind as Kind,a)).map(a=>a.user):[]);
  // One player left standing after the others walked away: that player takes the match whatever the score.
  const staying=players.filter(p=>!p.forfeited);
- return {room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total,maxPlayers:MAX_PLAYERS,awayMs:AWAY_MS,hostRemoveMs:HOST_REMOVE_MS,forfeit:r.mode==='multi'&&r.status==='finished'&&staying.length===1&&players.length>1},round,players:players.map(p=>({...p,user:pub(p.user),done:turns.has(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
+ return {room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total,maxPlayers:MAX_PLAYERS,awayMs:AWAY_MS,forfeit:r.mode==='multi'&&r.status==='finished'&&staying.length===1&&players.length>1},round,players:players.map(p=>({...p,user:pub(p.user),done:turns.has(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
 }
 export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<ReturnType<typeof identity>>,skip=false){await advance(id,u.id);const r=await memberRoom(id,u.id);const rd=await one('SELECT * FROM rounds WHERE room=? AND number=?',id,r.round);if(!rd||rd.id!==roundId||r.status!=='active')throw new GameError('The round has changed.');if(rd.ended_at)return {correct:rd.winner===u.id,closed:true};const t=now();if(!rd.started_at||t<rd.started_at)throw new GameError('The round has not started yet.');if(skip&&(r.mode!=='solo'||!u.signed))throw new GameError('Skips are available in signed-in solo play.');const s=JSON.parse(rd.snapshot) as Snapshot;
  if(r.kind==='mcq'&&await one('SELECT id FROM attempts WHERE round=? AND user=?',rd.id,u.id))throw new GameError('You have already answered this round.');
@@ -157,15 +153,6 @@ export async function submit(id:string,roundId:string,answer:unknown,u:Awaited<R
  const prior=u.signed&&await one('SELECT 1 FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.user=? AND a.correct=1 AND rr.content_id=? LIMIT 1',u.id,rd.content_id);
  if(correct){const q:[string,any[]][]=[['UPDATE rounds SET ended_at=?,winner=?,outcome=\'solved\',nonce=? WHERE id=? AND ended_at IS NULL AND started_at<=?',[t,u.id,nonce,rd.id,t]],['INSERT INTO attempts(id,round,user,correct,answer,elapsed,created_at) SELECT ?,?,?,1,?,?,? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND nonce=?) ON CONFLICT(round,user) DO UPDATE SET correct=1,answer=excluded.answer,elapsed=excluded.elapsed,created_at=excluded.created_at',[uid(),rd.id,u.id,JSON.stringify(answer),elapsed,t,rd.id,nonce]]];if(u.signed&&!prior)q.push(["INSERT OR IGNORE INTO wallet(id,user,amount,reason,created_at) SELECT ?,?,?,'Correct answer',? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND nonce=?)",['reward:'+rd.id,u.id,reward(elapsed),t,rd.id,nonce]]);await batch(q);const won=(await one('SELECT nonce FROM rounds WHERE id=?',rd.id))?.nonce===nonce;return {correct:won,reward:won&&u.signed&&!prior?reward(elapsed):0};}
  const q:[string,any[]][]=[['INSERT OR IGNORE INTO attempts(id,round,user,correct,answer,elapsed,created_at) SELECT ?,?,?,0,?,?,? WHERE EXISTS(SELECT 1 FROM rounds WHERE id=? AND ended_at IS NULL)',[uid(),rd.id,u.id,JSON.stringify(answer),elapsed,t,rd.id]]];if(r.mode==='solo')q.push(["UPDATE rounds SET ended_at=?,outcome='incorrect' WHERE id=? AND ended_at IS NULL",[t,rd.id]]);await batch(q);return {correct:false};
-}
-// The host ends the wait for a player who has lost their connection, instead of sitting out the two minutes.
-// Only the host, only in a running match, and only for someone who really is silent: it is not a way to
-// put a connected player out. What follows is the same as an ordinary departure.
-export async function removeAway(id:string,player:string,u:Awaited<ReturnType<typeof identity>>){await advance(id,u.id);const r=await memberRoom(id,u.id);if(r.mode!=='multi'||r.status!=='active')throw new GameError('There is no match in progress.');if(r.host!==u.id)throw new GameError('Only the host can end the wait for a player.',403);
- const t=now(),target=(await many('SELECT user,last_seen FROM members WHERE room=? AND left_at IS NULL',id)).find(m=>publicId(id,m.user)===player);
- if(!target||target.user===u.id)throw new GameError('Player not found.',404);
- if(target.last_seen>t-HOST_REMOVE_MS)throw new GameError('That player is still connected.');
- await removeMember(id,target.user,t);
 }
 // In a match a player may give up on a round. It uses up their turn; when everyone at the table has, the round
 // closes at once with no winner and the answer is shown. The puzzle does not come back.

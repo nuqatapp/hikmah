@@ -146,13 +146,7 @@ The estimate is rough. A short rare word reads as easy and a long common one as 
 
 ## Two minutes to reconnect (`2026-12-04-away-two-minutes`)
 
-No database change. The 30 second rule from `2026-12-04-match-rules` was too tight for phones, so:
-
-- A player whose screen has been silent is removed after **2 minutes** of play, not 30 seconds.
-- **The host can end the wait sooner.** Once a player has been silent for 10 seconds, the host sees "End the wait now" and may take them out (`remove-away`). It is refused for a connected player. Guests have no such button and are refused by the API.
-- During a match the host role no longer passes to someone else after 45 seconds of host silence, because that would let a guest end the wait early. It moves only when the host leaves or is removed. Before a match starts, an absent host is still replaced after 45 seconds so the table can begin.
-
-In a two-player match, ending the wait finishes the match with the host as the winner. That is a temptation to remove an opponent after a short stall; the 10 second floor is the only guard.
+No database change. The 30 second rule from `2026-12-04-match-rules` was too tight for phones, which stop polling when the screen locks or another app is opened. A player whose screen has been silent is now removed after **2 minutes** of play. Once a player has been silent for 10 seconds, everyone at the table sees who it is and a countdown to their removal. Nobody, host included, can put another player out: removal is automatic only.
 
 ## Signup protection rollout
 
