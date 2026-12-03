@@ -70,3 +70,21 @@ legend{padding-inline:6px}
 .btn.danger{background:var(--danger);color:var(--danger-foreground);border-color:var(--danger)}
 .btn.danger:disabled{opacity:.55}
 .how-to-play{display:inline-flex;align-items:center;gap:6px}
+
+.password-field{position:relative;display:block}
+.password-field input{width:100%;padding-inline-end:52px}
+/* Above the global focus rule, which lifts the focused input to z-index 5. */
+.password-field button{z-index:6;position:absolute;inset-block:0;inset-inline-end:0;width:48px;display:grid;place-items:center;border:0;background:none;color:var(--muted-foreground);border-radius:10px}
+.password-field button:hover{color:var(--foreground)}
+.link-rows{display:grid;border:2px solid var(--border);border-radius:16px;overflow:hidden}
+.link-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px 16px;color:var(--foreground)}
+.link-row+.link-row{border-top:2px solid var(--border)}
+.link-row span{flex:1}
+.link-row:hover{background:var(--muted)}
+.link-row:focus-visible{outline-offset:-3px}
+/* The chevron points the way the text reads. */
+[dir=rtl] .row-chevron{transform:scaleX(-1)}
+
+/* The skip link waits just above the window. On a scrolled page, full-page screenshots and printouts
+   capture that area and showed it in the middle of the content, so it is also transparent until focused. */
+.skip-link:not(:focus){opacity:0;pointer-events:none}

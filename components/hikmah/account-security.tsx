@@ -1,7 +1,7 @@
 'use client';
 import {createClient} from '@supabase/supabase-js';
-import {KeyRound,Mail} from 'lucide-react';
-import {useEffect,useRef,useState, type FormEvent} from 'react';
+import {Eye,EyeOff,KeyRound,Mail} from 'lucide-react';
+import {useEffect,useRef,useState, type ComponentProps, type FormEvent} from 'react';
 import {browserAuth} from '@/lib/supabase/client';
 import {authConfig} from '@/lib/supabase/config';
 import {emailChangeReturn,emailChangeState,emailChangeText} from '@/lib/supabase/email-change';
@@ -44,6 +44,17 @@ async function readAccount():Promise<Account|null> {
     const providers=(user.app_metadata?.providers as string[]|undefined)||[user.app_metadata?.provider];
     return {email:user.email||'',pending:user.new_email||'',password:providers.includes('email')};
   } catch {return null}
+}
+
+// A password field with a show or hide button. The button says what it will do and for which field,
+// keeps the field's own autocomplete hint, and never submits the form.
+function PasswordInput({t,...input}:{t:Props['t']}&ComponentProps<'input'>) {
+  const [shown,setShown]=useState(false);
+  // Passwords read left to right in both languages, so the field and its button keep that order.
+  return <span className="password-field" dir="ltr">
+    <input {...input} type={shown?'text':'password'} dir="ltr" spellCheck={false} autoCapitalize="none"/>
+    <button type="button" aria-pressed={shown} aria-label={shown?t('Hide password','إخفاء كلمة المرور'):t('Show password','إظهار كلمة المرور')} onClick={()=>setShown(value=>!value)}>{shown?<EyeOff size={18} aria-hidden="true"/>:<Eye size={18} aria-hidden="true"/>}</button>
+  </span>;
 }
 
 export function AccountSecurity({t}:{t:Props['t']}) {
@@ -125,10 +136,10 @@ export function AccountSecurity({t}:{t:Props['t']}) {
         <h3 id="change-password">{t('Change password','تغيير كلمة المرور')}</h3>
         <input type="email" name="username" autoComplete="username" value={account.email} readOnly hidden/>
         <div className="form-grid">
-          <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128} autoFocus/></label>
+          <label className="field">{t('Current password','كلمة المرور الحالية')}<PasswordInput t={t} name="current" autoComplete="current-password" required maxLength={128} autoFocus/></label>
           <span/>
-          <label className="field">{t('New password','كلمة المرور الجديدة')}<input name="next" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t('At least 8 characters.','8 أحرف على الأقل.')}</span></label>
-          <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<input name="confirm" type="password" dir="ltr" autoComplete="new-password" required minLength={8} maxLength={128}/></label>
+          <label className="field">{t('New password','كلمة المرور الجديدة')}<PasswordInput t={t} name="next" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t('At least 8 characters.','8 أحرف على الأقل.')}</span></label>
+          <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<PasswordInput t={t} name="confirm" autoComplete="new-password" required minLength={8} maxLength={128}/></label>
         </div>
         {show(passwordNotice)}
         <div className="flex-row"><button className="btn" disabled={busy}>{t('Save password','حفظ كلمة المرور')}</button><button type="button" className="btn outline" disabled={busy} onClick={cancel}>{t('Cancel','إلغاء')}</button></div>
@@ -137,7 +148,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
         <h3 id="change-email">{t('Change email','تغيير البريد الإلكتروني')}</h3>
         <div className="form-grid">
           <label className="field">{t('New email','البريد الإلكتروني الجديد')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254} autoFocus/></label>
-          <label className="field">{t('Current password','كلمة المرور الحالية')}<input name="current" type="password" dir="ltr" autoComplete="current-password" required maxLength={128}/></label>
+          <label className="field">{t('Current password','كلمة المرور الحالية')}<PasswordInput t={t} name="current" autoComplete="current-password" required maxLength={128}/></label>
         </div>
         {show(emailNotice)}
         <div className="flex-row"><button className="btn" disabled={busy}>{t('Send confirmation','إرسال رسالة التأكيد')}</button><button type="button" className="btn outline" disabled={busy} onClick={cancel}>{t('Cancel','إلغاء')}</button></div>

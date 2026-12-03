@@ -11,7 +11,7 @@ const tmp=mkdtempSync(join(tmpdir(),'hikmah-avatar-'));
 const stored=new Map();let profile={id:'u1',avatar:null};
 globalThis.__avatarTest={
  bucket:{put:async(key,bytes,options)=>{stored.set(key,{bytes:Uint8Array.from(bytes),type:options.httpMetadata.contentType})},delete:async key=>{stored.delete(key)},get:async()=>null},
- profile:async()=>profile,run:async(_sql,key)=>{profile={...profile,avatar:key}},
+ profile:async()=>profile,run:async(sql,key)=>{profile={...profile,avatar:/avatar=NULL/.test(sql)?null:key}},
 };
 const mocks={
  '@/db/raw':'export const bucket=()=>globalThis.__avatarTest.bucket',
@@ -64,6 +64,19 @@ for(const [ext,encode] of Object.entries(formats)){
 // Replacing a photo removes the previous file.
 assert.equal(stored.size,1);
 
+// Remove photo: the profile goes back to no avatar and the stored file is deleted.
+{
+ assert.ok(profile.avatar&&stored.has(profile.avatar));
+ const body=new FormData();body.append('remove','1');
+ const response=await route.POST(new (class extends Request{get nextUrl(){return new URL(this.url)}})('https://hikmah.test/api/avatar',{method:'POST',body}));
+ assert.equal(response.status,200);assert.deepEqual(await response.json(),{avatar:null});
+ assert.equal(stored.size,0,'the file is gone');
+ // Removing again, with nothing to remove, is harmless.
+ const again=new FormData();again.append('remove','1');
+ assert.equal((await route.POST(new (class extends Request{get nextUrl(){return new URL(this.url)}})('https://hikmah.test/api/avatar',{method:'POST',body:again}))).status,200);
+ profile={...profile,avatar:null};
+ await upload(await formats.webp(picture(64)).toBuffer(),'next.webp');assert.equal(stored.size,1);
+}
 // Anything larger than 512 on either side is refused and nothing is written.
 for(const [width,height] of [[513,512],[512,513],[4000,3000]]){
  const before=stored.size,result=await upload(await picture(width,height).jpeg().toBuffer(),'big.jpg');
