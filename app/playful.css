@@ -45,3 +45,6 @@ label.btn:focus-within{outline:3px solid var(--ring);outline-offset:4px}
 .dark .brand img.brand-logo.on-dark{display:block}
 .brand-symbol{display:block;width:auto;height:64px}
 @media(max-width:650px){.brand img.brand-logo{height:44px}}
+/* Join a friend's room from the home page, shown in With friends mode. */
+.join-code{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-block:0 26px}.join-code h3{margin:0;font-size:16px;font-weight:700}.join-code input{flex:1 1 160px;max-width:220px;min-height:44px;background:var(--background);border:1px solid var(--input);border-radius:10px;padding:10px 13px;font:16px monospace;letter-spacing:.12em;color:var(--foreground)}
+.account-needed{display:grid;gap:12px}
