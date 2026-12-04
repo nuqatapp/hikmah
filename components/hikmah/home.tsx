@@ -39,7 +39,10 @@ export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguag
  async function start(kind:Kind) {
   if(busy)return;
   setBusy(kind);setError('');
-  try {if(mode==='multi'){router.push('/multiplayer?kind='+kind);return}const r=await api('create',{kind,locale:questionLocale,mode});router.push('/play?id='+r.id)}
+  try {
+   // Rooms need an account: a guest is sent to Play together, which asks them to sign in and keeps the chosen game.
+   if(mode==='multi'&&!signed){router.push('/multiplayer?kind='+kind);return}
+   const r=await api('create',{kind,locale:questionLocale,mode});router.push('/play?id='+r.id)}
   catch(e){
    const message=(e as Error).message;
    if(isActiveGameConflict(message))await refresh();
