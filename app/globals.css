@@ -114,3 +114,5 @@ legend{padding-inline:6px}
 @media(max-width:980px){.room-layout aside{order:2}}
 .level{font-weight:700;letter-spacing:0}
 .away-notice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-bottom:16px}
+/* The waiting room lists who is here inside the main panel, so the host sees arrivals on every screen size. */
+.lobby-roster{display:grid;gap:10px}.lobby-roster h2{font-family:inherit;font-size:.75rem;display:flex;justify-content:space-between}.lobby-roster ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.lobby-roster li{display:flex;align-items:center;gap:12px}.lobby-roster li span{display:grid;line-height:1.3}.lobby-roster li strong{font-size:14px;font-weight:600}.lobby-roster small{font-size:12px}
