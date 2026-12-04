@@ -35,13 +35,13 @@ function SamplePuzzle({locale,t}:Pick<Props,'locale'|'t'>) {
 
 export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguage,signed,active,refresh}:Props&{active:ActiveGame[]}) {
  const router=useRouter();
- const [mode,setMode]=useState<'solo'|'multi'>('solo'),[busy,setBusy]=useState(''),[error,setError]=useState(''),[code,setCode]=useState('');
+ const [mode,setMode]=useState<'solo'|'multi'>('solo'),[busy,setBusy]=useState(''),[error,setError]=useState(''),[code,setCode]=useState(''),[account,setAccount]=useState('');
  async function start(kind:Kind) {
   if(busy)return;
   setBusy(kind);setError('');
   try {
-   // Rooms need an account: a guest is sent to Play together, which asks them to sign in and keeps the chosen game.
-   if(mode==='multi'&&!signed){router.push('/multiplayer?kind='+kind);return}
+   // Rooms need an account. A guest is asked to sign in first; afterwards Play together opens with the chosen game.
+   if(mode==='multi'&&!signed){setBusy('');setAccount('/multiplayer?kind='+kind);return}
    const r=await api('create',{kind,locale:questionLocale,mode});router.push('/play?id='+r.id)}
   catch(e){
    const message=(e as Error).message;
@@ -50,10 +50,11 @@ export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguag
    setBusy('');
   }
  }
- // Joining by code works the same as on Play together. Only signed-in players see the field: rooms need an account.
+ // Joining by code works the same as on Play together. A guest is asked to sign in first and comes back with the code filled in.
  async function join(event:FormEvent){
   event.preventDefault();
   const value=code.trim();if(!value||busy)return;
+  if(!signed){setAccount('/multiplayer?code='+encodeURIComponent(value));return}
   setBusy('join');setError('');
   try{const r=await api('join',{code:value});router.push('/play?id='+r.id)}
   catch(e){const message=(e as Error).message;if(isActiveGameConflict(message))await refresh();setError(message);setBusy('')}
@@ -65,9 +66,10 @@ export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguag
   </section>
   <section className="game-selection" id="choose-game" aria-labelledby="games-heading">
    <div className="selection-heading"><h2 id="games-heading">{t('Choose a game','اختر لعبتك')}</h2></div>
-   <div className="modebar"><div className="mode-switch" role="group" aria-label={t('Play mode','طريقة اللعب')}><button aria-pressed={mode==='solo'} onClick={()=>setMode('solo')}><User size={17}/>{t('Solo play','لعب فردي')}</button><button aria-pressed={mode==='multi'} onClick={()=>setMode('multi')}><Users size={17}/>{t('With friends','مع الأصدقاء')}</button></div><div className="language-pick"><Globe size={17}/><span>{t('Puzzle language','لغة الألغاز')}</span><PuzzleLanguagePicker t={t} puzzleLanguage={puzzleLanguage} changePuzzleLanguage={changePuzzleLanguage}/></div></div>
+   <div className="modebar"><div className="mode-switch" role="group" aria-label={t('Play mode','طريقة اللعب')}><button aria-pressed={mode==='solo'} onClick={()=>{setMode('solo');setAccount('')}}><User size={17}/>{t('Solo play','لعب فردي')}</button><button aria-pressed={mode==='multi'} onClick={()=>setMode('multi')}><Users size={17}/>{t('With friends','مع الأصدقاء')}</button></div><div className="language-pick"><Globe size={17}/><span>{t('Puzzle language','لغة الألغاز')}</span><PuzzleLanguagePicker t={t} puzzleLanguage={puzzleLanguage} changePuzzleLanguage={changePuzzleLanguage}/></div></div>
    <p className="mode-detail muted">{mode==='multi'?t('Share a room code. Play 5 rounds, and the first correct answer wins each round.','شارك رمز الغرفة مع أصحابك. العبوا 5 جولات، وأول إجابة صحيحة تفوز بالجولة.'):t('10 puzzles at your own pace.','10 ألغاز على راحتك.')}</p>
-   {mode==='multi'&&signed&&<form className="join-code" onSubmit={join} aria-labelledby="join-code-heading"><h3 id="join-code-heading">{t('Have a code?','عندك رمز؟')}</h3><label className="sr-only" htmlFor="join-code-input">{t('Room code','رمز الغرفة')}</label><input id="join-code-input" value={code} maxLength={36} placeholder="ACD347" dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={e=>setCode(e.target.value.toUpperCase())}/><button className="btn" type="submit" disabled={!!busy||!code.trim()}>{busy==='join'?t('Joining…','جارٍ الانضمام…'):t('Join room','انضمام للغرفة')}<ArrowRight size={17}/></button></form>}
+   {mode==='multi'&&<form className="join-code" onSubmit={join} aria-labelledby="join-code-heading"><h3 id="join-code-heading">{t('Have a code?','عندك رمز؟')}</h3><label className="sr-only" htmlFor="join-code-input">{t('Room code','رمز الغرفة')}</label><input id="join-code-input" value={code} maxLength={36} placeholder="ACD347" dir="ltr" autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={e=>setCode(e.target.value.toUpperCase())}/><button className="btn" type="submit" disabled={!!busy||!code.trim()}>{busy==='join'?t('Joining…','جارٍ الانضمام…'):t('Join room','انضمام للغرفة')}<ArrowRight size={17}/></button></form>}
+   {mode==='multi'&&account&&<div className="notice start-error account-needed" role="alert"><p>{t('Sign in first to create or join a room. It only takes a minute, and your progress is saved too.','سجّل دخولك أولاً عشان تنشئ غرفة أو تنضم لها. ما ياخذ إلا دقيقة، ويُحفظ تقدّمك كمان.')}</p><div className="flex-row"><Link className="btn" href={'/login?next='+encodeURIComponent(account)}>{t('Sign in','تسجيل الدخول')}<ArrowRight size={16}/></Link><Link className="btn outline" href={'/login?mode=signup&next='+encodeURIComponent(account)}>{t('Create an account','أنشئ حساباً')}</Link></div></div>}
    {error&&<div className="notice error start-error" role="alert"><StartGameError error={error} t={t} active={active}/></div>}
    <div className="games">{kinds.map((kind,i)=><article className="game-card" key={kind}>
     <GameArt kind={kind} locale={locale}/><div className="card-body"><h3>{title(kind,locale)}</h3><p>{[t('Choose and arrange the missing letters to complete a proverb.','اختر الحروف الناقصة ورتّبها عشان تكتمل الحكمة.'),t('Read the question and choose the correct answer.','اقرأ السؤال واختر الإجابة الصحيحة من الخيارات.'),t('Match numbers with letters to reveal the hidden wisdom.','اربط الأرقام بالحروف واكتشف الحكمة المخفية.')][i]}</p><div className="card-foot"><button className="play-link" disabled={!!busy} onClick={()=>start(kind)}>{busy===kind?t('Preparing…','جارٍ التحضير…'):mode==='multi'?t('Create room','أنشئ غرفة'):t('Play','العب')}<ArrowRight size={17}/></button><HowToPlay t={t}/></div></div>
