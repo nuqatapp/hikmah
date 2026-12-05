@@ -61,10 +61,13 @@ async function dealPuzzles(kind:string,locale:string,mode:'solo'|'multi',user:st
  return rows;
 }
 function roundInserts(room:string,rows:any[],firstStart:number|null):[string,any[]][]{return rows.map((c,i)=>['INSERT INTO rounds(id,room,number,content_id,snapshot,started_at) VALUES(?,?,?,?,?,?)',[uid(),room,i+1,c.id,JSON.stringify(snapshot(contentRow(c))),i===0?firstStart:null]]);}
-export async function createRoom(kind:Kind,locale:Locale,mode:'solo'|'multi',u:Awaited<ReturnType<typeof identity>>){if(!validGame(kind,locale))throw new GameError('Choose a game and language.');if(mode==='multi'&&!u.signed)throw new GameError('Sign in to play with friends.',401);
- // Players may keep several games open at once; a high cap only stops runaway room creation.
- const open=await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')",u.id);
+// Players may keep several games open at once; a high cap only stops runaway room creation.
+async function requireOpenSlot(user:string){
+ const open=await one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')",user);
  if(open.n>=MAX_OPEN_GAMES)throw new GameError('You have too many games in progress. Finish or leave one first.');
+}
+export async function createRoom(kind:Kind,locale:Locale,mode:'solo'|'multi',u:Awaited<ReturnType<typeof identity>>){if(!validGame(kind,locale))throw new GameError('Choose a game and language.');if(mode==='multi'&&!u.signed)throw new GameError('Sign in to play with friends.',401);
+ await requireOpenSlot(u.id);
  const rows=await dealPuzzles(kind,locale,mode,u.id);
  const id=uid(),code=await freeCode(),t=now();
  await batch([['INSERT INTO rooms(id,code,kind,locale,mode,host,status,round,total,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)',[id,code,kind,locale,mode,u.id,mode==='solo'?'active':'waiting',mode==='solo'?1:0,rows.length,t,t]],['INSERT INTO members(room,user,joined_at,last_seen) VALUES(?,?,?,?)',[id,u.id,t,t]],...roundInserts(id,rows,mode==='solo'?t:null)]);return {id,code};
@@ -89,6 +92,8 @@ export async function rematch(id:string,u:Awaited<ReturnType<typeof identity>>){
  const next=rematchId(id);
  let room=await one('SELECT id,status FROM rooms WHERE id=?',next);
  if(!room){
+  // Opening a room counts against the same cap as creating one, so old matches cannot be used to open rooms without limit.
+  await requireOpenSlot(u.id);
   const t=now();
   const stay=(await many('SELECT user FROM members WHERE room=? AND left_at IS NULL AND (user=? OR last_seen>=?) ORDER BY joined_at',id,u.id,t-PRESENT_MS)).slice(0,MAX_PLAYERS);
   const host=stay.some(m=>m.user===r.host)?r.host:u.id;

@@ -311,6 +311,13 @@ await s.leaveRoom(code.id,guest.id);
  await s.startRoom(first.id,a.id);
  await assert.rejects(()=>s.configureRoom(first.id,a.id,'mcq','en'),/already started/);
  await assert.rejects(()=>s.rematch(first.id,a),/not over yet/);
+ // Opening a Play again room counts against the open-game cap; taking a seat in one that exists does not.
+ const capped=await begin('mcq',e,b);for(let n=1;n<=9;n++){const {rd,snap}=await current(capped,e);await s.submit(capped.id,rd.id,solve(snap),e);if(n<9)await nextRound(capped,e,b);}await wait(capped,6100,e,b);
+ assert.equal((await s.roomState(capped.id,e)).room.status,'finished');
+ const held=[];while((await s.one("SELECT COUNT(*) AS n FROM rooms r JOIN members m ON m.room=r.id WHERE m.user=? AND m.left_at IS NULL AND r.status IN ('waiting','active')",e.id)).n<s.MAX_OPEN_GAMES)held.push(await s.createRoom('mcq','en','solo',e));
+ await assert.rejects(()=>s.rematch(capped.id,e),/too many games/,'no new room past the cap');
+ const opened=await s.rematch(capped.id,b);assert.equal((await s.roomState(opened.id,b)).room.status,'waiting','another player at the table can still open it');
+ for(const h of held)await s.leaveRoom(h.id,e.id);
 }
 console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','two minute disconnect','five-player cap','easy to hard dealing','timeout','host recovery','play again with a new code','host changes the game before the start','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}
