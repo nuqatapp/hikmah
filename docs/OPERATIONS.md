@@ -219,3 +219,15 @@ Verify SMTP delivery, confirmation/reset templates, sender identity, session rev
 The game currently has no monetary checkout, subscription or paid HR. Re-review total prices, invoices, cancellation/refund rights and renewals before adding payments. Do not add unsupported outcome claims or fabricated reviews.
 
 Keep evidence of logo/content ownership and permission for imported wording or images. Software notices are served at `/third-party-notices.txt`; regenerate them after dependency changes. The selected design self-hosts unmodified Lalezar and Readex Pro WOFF2 files. Their SIL OFL licences and Fontsource source/version credits are served under `/assets/fonts/`; preserve these notices when changing typography.
+
+## Nine-round matches and Play again (`2026-12-05-play-again`)
+
+Matches with friends are nine rounds instead of five. When a match ends, Play again opens one waiting room with a new code for the whole table: every player whose results screen checked in during the last 30 seconds is seated, the host stays host if still there, and scores start from zero because the rounds are new. The new room's id is derived from the finished room's id, so simultaneous presses all reach the same room. A player who was away presses Play again (shown as Join your friends) to take a seat while the room is still waiting. In any waiting room the host can change the game and the puzzle language; the puzzles are dealt again. Starting still locks the room.
+
+Order matters:
+
+1. Apply migration `20261205090000_nine_round_matches`. It widens the `rooms_rules` check from `total=5` to `total IN (5,9)` for matches and changes no rows, so the live backend keeps working after it. Without it the new backend cannot create a match (check constraint `rooms_rules`).
+2. Deploy the Edge Function from the release commit (candidate, then `hikmah-api-integrity`) and confirm `X-Hikmah-Backend-Version` reads `2026-12-05-play-again`.
+3. Publish the frontend. Ahead of the backend it would show nine rounds in the rules text while rooms still have five, and Play again and the host's game picker would answer `Unknown action.`
+
+Rollback: redeploy the previous entry file (`2026-12-05-code-limit`) and republish the previous frontend. The widened check can stay; nine-round rooms created meanwhile play out normally on the older backend, which reads the round count from each room.

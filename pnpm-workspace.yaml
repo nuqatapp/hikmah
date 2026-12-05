@@ -1,6 +1,9 @@
 # Copied Sites are standalone projects and cannot inherit the monorepo policy.
 minimumReleaseAge: 10080
 minimumReleaseAgeIgnoreMissingTime: false
+# Security fix younger than the release-age window (GHSA-3924-r96c-gp9w). Remove once it is a week old.
+minimumReleaseAgeExclude:
+  - minimatch@11.0.10
 trustLockfile: false
 strictDepBuilds: true
 allowBuilds:
@@ -22,6 +25,8 @@ overrides:
   # Security floor for the compiler's browser-target resolver (GHSA-c83g-rgw3-j3cx).
   browserslist@<4.28.7: 4.28.7
   brace-expansion@>=5.0.0 <5.0.12: 5.0.12
+  # Security floor for glob's matcher via Sentry's bundler plugins (GHSA-3924-r96c-gp9w).
+  minimatch@>=11.0.6 <11.0.10: 11.0.10
   # React Hooks explicitly supports Zod 4; keep its validator on the patched line.
   eslint-plugin-react-hooks>zod: 4.6.6
   zod-validation-error>zod: 4.6.6
