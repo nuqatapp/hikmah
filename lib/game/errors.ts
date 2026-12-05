@@ -15,6 +15,8 @@ export const gameErrors={
   room_full:["Room is full.","الغرفة ممتلئة."],
   room_membership:["Join this room to continue.","انضم إلى الغرفة للمتابعة."],
   host_only:["Only the host can start the match.","المضيف وحده يمكنه بدء المباراة."],
+  host_configure:["Only the host can change the game.","المضيف وحده يمكنه تغيير اللعبة."],
+  match_running:["This match is not over yet.","المباراة لم تنتهِ بعد."],
   players_needed:["At least two players are needed.","يلزم لاعبان على الأقل."],
   round_changed:["The round has changed.","تغيّرت الجولة."],
   round_early:["The round has not started yet.","لم تبدأ الجولة بعد."],

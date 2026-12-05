@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from './http';
-import {init,identity,dashboard,createRoom,joinRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,passRound,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
+import {init,identity,dashboard,createRoom,joinRoom,rematch,configureRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,passRound,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
 import {type Kind,type Locale,normalize,nameKey,estimateDifficulty} from '@/lib/game/rules';
 import {healthSummary} from './health';
 import {accountConsent,requireAccountConsent,acceptAccountConsent,exportAccountData,requestAccountErasure} from '@/lib/game/privacy';
@@ -29,6 +29,9 @@ export async function POST(req:NextRequest){try{const origin=req.headers.get('or
  case 'join':return json(await joinRoom(String(b.code||''),u));
  case 'start':await startRoom(String(b.id),u.id);return json({ok:true,state:await roomState(String(b.id),u)});
  case 'leave':await leaveRoom(String(b.id),u.id);break;
+ // After a match: one shared new room with a new code for everyone still at the table.
+ case 'rematch':return json(await rematch(String(b.id),u));
+ case 'configure':await configureRoom(String(b.id),u.id,b.kind,b.locale);return json({ok:true,state:await roomState(String(b.id),u)});
  case 'answer':return json({...await submit(String(b.id),String(b.roundId),b.answer,u),state:await roomState(String(b.id),u)});
  case 'skip':return json({...await submit(String(b.id),String(b.roundId),null,u,true),state:await roomState(String(b.id),u)});
  case 'pass':return json({...await passRound(String(b.id),String(b.roundId),u),state:await roomState(String(b.id),u)});

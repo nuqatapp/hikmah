@@ -42,15 +42,15 @@ for(const kind of ['letters','mcq','cryptogram'])for(const locale of ['en','ar']
  for(let n=1;n<=10;n++){const state=await s.roomState(solo.id,a),rd=await s.one('SELECT * FROM rounds WHERE id=?',state.round.id);clock+=4000;const before=(await s.profile(a.id)).balance;const result=await s.submit(solo.id,rd.id,solve(JSON.parse(rd.snapshot)),a);assert(result.correct);await s.submit(solo.id,rd.id,solve(JSON.parse(rd.snapshot)),a);assert.equal((await s.profile(a.id)).balance,before+7,'duplicate reward');await s.advance(solo.id,a.id,true);roundsChecked++;}
  assert.equal((await s.roomState(solo.id,a)).room.status,'finished');
  const multi=await s.createRoom(kind,locale,'multi',a);await s.joinRoom(multi.code,b);await assert.rejects(()=>s.startRoom(multi.id,b.id),/host/);await s.startRoom(multi.id,a.id);
- for(let n=1;n<=5;n++){clock+=4000;const sa=await s.roomState(multi.id,a),sb=await s.roomState(multi.id,b);assert.deepEqual(sa.round.puzzle,sb.round.puzzle,'identical puzzles');const rd=await s.one('SELECT * FROM rounds WHERE id=?',sa.round.id);const prior=await s.one('SELECT 1 FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.user=? AND a.correct=1 AND rr.content_id=?',a.id,rd.content_id);const move=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),a);assert.equal(move.reward,prior?0:7);const second=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),b);assert(!second.correct,'second solver cannot win');assert.equal((await s.one('SELECT COUNT(*) n FROM wallet WHERE id=?','reward:'+rd.id)).n,prior?0:1);clock+=6100;await s.advance(multi.id,b.id);roundsChecked++;}
- const result=await s.roomState(multi.id,b);assert.equal(result.room.status,'finished');assert.equal(result.players.find(p=>p.user===s.publicId(multi.id,a.id)).wins,5);
+ for(let n=1;n<=9;n++){clock+=4000;const sa=await s.roomState(multi.id,a),sb=await s.roomState(multi.id,b);assert.deepEqual(sa.round.puzzle,sb.round.puzzle,'identical puzzles');const rd=await s.one('SELECT * FROM rounds WHERE id=?',sa.round.id);const prior=await s.one('SELECT 1 FROM attempts a JOIN rounds rr ON rr.id=a.round WHERE a.user=? AND a.correct=1 AND rr.content_id=?',a.id,rd.content_id);const move=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),a);assert.equal(move.reward,prior?0:7);const second=await s.submit(multi.id,rd.id,solve(JSON.parse(rd.snapshot)),b);assert(!second.correct,'second solver cannot win');assert.equal((await s.one('SELECT COUNT(*) n FROM wallet WHERE id=?','reward:'+rd.id)).n,prior?0:1);clock+=6100;await s.advance(multi.id,b.id);roundsChecked++;}
+ const result=await s.roomState(multi.id,b);assert.equal(result.room.status,'finished');assert.equal(result.players.find(p=>p.user===s.publicId(multi.id,a.id)).wins,9);
  // No account id reaches another player: every id in the room state is a label for this table only.
  const text=JSON.stringify({...result,profile:null}),mine=s.publicId(multi.id,b.id);
  assert.equal(text.includes(a.id),false,'the other player\'s account id is not in the room state');
  assert.equal(text.includes(b.id),false,'ids are labels, even for the reader');
  assert.equal(result.me,mine);assert.match(mine,/^p_[a-f0-9]{24}$/);
  assert.equal(result.room.host,s.publicId(multi.id,a.id));
- assert.deepEqual(result.history.map(h=>h.winner),Array(5).fill(s.publicId(multi.id,a.id)));
+ assert.deepEqual(result.history.map(h=>h.winner),Array(9).fill(s.publicId(multi.id,a.id)));
  assert.notEqual(s.publicId(solo.id,a.id),s.publicId(multi.id,a.id),'a different label at every table');
 }
 // Simultaneous correct submissions still award one round and one reward.
@@ -80,7 +80,7 @@ assert.deepEqual(Object.keys(await s.playerStats(a.id)).sort(),['games','solved'
  assert.deepEqual(rules.dealByDifficulty([{id:'a',difficulty:3},{id:'b',difficulty:3},{id:'c'}],3).map(p=>p.id),['c','a','b'],'no level 1 available: the easiest on hand goes first; a missing level counts as medium');
  assert.deepEqual(rules.dealByDifficulty(pool,50).length,10);
  // A real game: levels never go down, the board shows the level, and the answer still stays private.
- for(const [kind,mode,total] of [['letters','solo',10],['cryptogram','multi',5],['mcq','solo',10]]){
+ for(const [kind,mode,total] of [['letters','solo',10],["cryptogram","multi",9],['mcq','solo',10]]){
   const room=await s.createRoom(kind,'en',mode,a);
   const levels=(await s.many('SELECT snapshot FROM rounds WHERE room=? ORDER BY number',room.id)).map(r=>JSON.parse(r.snapshot).difficulty);
   assert.equal(levels.length,total);assert.deepEqual(levels,[...levels].sort(),kind+' is dealt easy to hard');
@@ -121,7 +121,7 @@ async function wait(m,ms,...players){for(let left=ms;left>0;left-=Math.min(left,
  // Three players and one leaves: two remain, so the match carries on and is decided by rounds.
  const before={a:(await s.playerStats(a.id)).wins,c:(await s.playerStats(c.id)).wins,b:(await s.playerStats(b.id)).wins};
  const m=await begin('mcq',a,b,c);
- for(let n=1;n<=5;n++){
+ for(let n=1;n<=9;n++){
   const {st,rd,snap}=await current(m,a);assert.equal(st.round.number,n);assert.equal(st.room.status,'active');
   // Bob takes round 1 and leaves; Alice takes rounds 2 and 3; nobody takes the rest.
   if(n===1)assert((await s.submit(m.id,rd.id,solve(snap),b)).correct);
@@ -273,5 +273,44 @@ assert.equal((await s.roomState(code.id,guest)).round.guessesLeft,1);
 assert.equal((await s.submit(code.id,codeRound.id,{1:'a',2:'c'},guest)).guessesLeft,0);
 assert.equal((await s.roomState(code.id,guest)).round.outcome,'incorrect');
 await s.leaveRoom(code.id,guest.id);
-console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','two minute disconnect','five-player cap','easy to hard dealing','timeout','host recovery','skip charging','fresh migration']}));
+{
+ // Play again: everyone still at the finished table moves to one new waiting room with a new code and fresh scores.
+ const d={id:'test-dana',name:'Dana',signed:true};await s.ensureProfile(d);
+ const m=await begin('mcq',a,b,c,d);
+ await assert.rejects(()=>s.rematch(m.id,a),/not over yet/,'not while the match is running');
+ for(let n=1;n<=9;n++){const {rd,snap}=await current(m,a);assert((await s.submit(m.id,rd.id,solve(snap),a)).correct);if(n<9)await nextRound(m,a,b,c,d);}
+ await wait(m,6100,a,b,c,d);
+ assert.equal((await s.roomState(m.id,a)).room.status,'finished');
+ // Dana closed the results screen a minute ago: she is not moved, but can still follow her friends.
+ clock+=40000;await s.roomState(m.id,a);await s.roomState(m.id,b);await s.roomState(m.id,c);
+ assert.equal((await s.roomState(m.id,a)).next,null,'no new room before anyone asks');
+ const first=await s.rematch(m.id,b),second=await s.rematch(m.id,a);
+ assert.equal(first.id,second.id,'every press reaches the same room');assert.equal(first.id,s.rematchId(m.id));
+ const fresh=await s.roomState(first.id,a),old=await s.one('SELECT code FROM rooms WHERE id=?',m.id);
+ assert.equal(fresh.room.status,'waiting');assert.notEqual(fresh.room.code,old.code,'a new room code');assert.match(fresh.room.code,/^[ACDEFGHJKLMNPQRTUVWXY34679]{6}$/);
+ assert.equal(fresh.room.kind,'mcq');assert.equal(fresh.room.total,9);assert.equal(fresh.room.host,s.publicId(first.id,a.id),'the host stays host');
+ assert.deepEqual(fresh.players.map(p=>p.wins),[0,0,0],'scores start again');assert.equal(fresh.history.length,0);
+ assert.equal((await s.many('SELECT user FROM members WHERE room=? AND left_at IS NULL',first.id)).length,3,'Alice, Bob and Charlie are seated');
+ assert.equal((await s.roomState(m.id,c)).next.seated,true,'the results screen sends seated players on');
+ const late=(await s.roomState(m.id,d)).next;assert.equal(late.seated,false);assert.equal(late.open,true);
+ assert.equal((await s.rematch(m.id,d)).id,first.id,'a player who was away joins by pressing Play again');
+ // New friends join with the new code while the room waits.
+ const e={id:'test-erin',name:'Erin',signed:true};await s.ensureProfile(e);
+ await assert.rejects(()=>s.joinRoom(old.code,e),/already started/,'the old code stays locked');
+ assert.equal((await s.joinRoom(fresh.room.code,e)).id,first.id);
+ assert.equal((await s.roomState(first.id,a)).players.length,5);
+ // The host picks another game: the puzzles are dealt again, everyone stays seated.
+ await assert.rejects(()=>s.configureRoom(first.id,b.id,'letters','ar'),/Only the host/);
+ await assert.rejects(()=>s.configureRoom(first.id,a.id,'chess','en'),/Choose a game/);
+ await s.configureRoom(first.id,a.id,'letters','ar');
+ const changed=await s.roomState(first.id,b);
+ assert.equal(changed.room.kind,'letters');assert.equal(changed.room.locale,'ar');assert.equal(changed.room.total,9);assert.equal(changed.players.length,5);
+ const rounds=await s.many('SELECT c.kind,c.locale FROM rounds r JOIN content c ON c.id=r.content_id WHERE r.room=?',first.id);
+ assert.equal(rounds.length,9);assert(rounds.every(x=>x.kind==='letters'&&x.locale==='ar'),'only the new game is dealt');
+ // Starting locks the room exactly as before.
+ await s.startRoom(first.id,a.id);
+ await assert.rejects(()=>s.configureRoom(first.id,a.id,'mcq','en'),/already started/);
+ await assert.rejects(()=>s.rematch(first.id,a),/not over yet/);
+}
+console.log(JSON.stringify({passed:true,seedPuzzles:80,completedRounds:roundsChecked,coverage:['all games and languages','solo and two-player races','identical puzzle snapshots','first solver wins','simultaneous submissions','duplicate reward prevention','guest resume, leave and isolation','wrong-answer lockout','repeat guess costs nothing','match ends when one player remains','three-player forfeit','round closes when all are out of guesses','passing','deadline stamping','two minute disconnect','five-player cap','easy to hard dealing','timeout','host recovery','play again with a new code','host changes the game before the start','skip charging','fresh migration']}));
 }finally{Date.now=original;sql.close();rmSync(tmp,{recursive:true,force:true})}
