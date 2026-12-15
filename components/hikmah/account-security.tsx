@@ -6,6 +6,7 @@ import {browserAuth} from '@/lib/supabase/client';
 import {authConfig} from '@/lib/supabase/config';
 import {emailChangeReturn,emailChangeState,emailChangeText} from '@/lib/supabase/email-change';
 import type {Props} from './shared';
+import {PASSWORD_MAX,PASSWORD_MIN,PASSWORD_RULE_TEXT,passwordProblem} from '@/lib/password-rules';
 
 type Account={email:string;pending:string;password:boolean};
 // A notice keeps both languages (or the error code) so it follows a language switch while visible.
@@ -17,7 +18,7 @@ const coded=(code:string)=>Object.assign(new Error(code),{code});
 function message(code:string,t:Props['t']) {
   if(code==='wrong_password'||code==='current_password_mismatch'||code==='invalid_credentials')return t('The current password is not correct.','كلمة المرور الحالية غير صحيحة.');
   if(code==='mismatch')return t('The new passwords do not match.','كلمتا المرور الجديدتان غير متطابقتين.');
-  if(code==='too_short'||code==='weak_password')return t('Use a new password of at least 8 characters.','استخدم كلمة مرور جديدة من 8 أحرف على الأقل.');
+  if(code==='too_short'||code==='too_long'||code==='weak_password')return t(...PASSWORD_RULE_TEXT);
   if(code==='same_password')return t('Choose a password different from the current one.','اختر كلمة مرور مختلفة عن الحالية.');
   if(code==='same_email')return t('This is already your email.','هذا هو بريدك الحالي بالفعل.');
   if(code==='email_exists'||code==='email_address_invalid'||code==='email_address_not_authorized'||code==='validation_failed')return t('This email cannot be used. Try a different address.','لا يمكن استخدام هذا البريد. جرّب عنوانًا آخر.');
@@ -76,7 +77,8 @@ export function AccountSecurity({t}:{t:Props['t']}) {
     const current=String(data.get('current')||''),next=String(data.get('next')||'');
     setBusy(true);setPasswordNotice(null);
     try {
-      if(next.length<8)throw coded('too_short');
+      const problem=passwordProblem(next);
+      if(problem)throw coded(problem);
       if(next!==data.get('confirm'))throw coded('mismatch');
       if(next===current)throw coded('same_password');
       await confirmPassword(account!.email,current);
@@ -138,8 +140,8 @@ export function AccountSecurity({t}:{t:Props['t']}) {
         <div className="form-grid">
           <label className="field">{t('Current password','كلمة المرور الحالية')}<PasswordInput t={t} name="current" autoComplete="current-password" required maxLength={128} autoFocus/></label>
           <span/>
-          <label className="field">{t('New password','كلمة المرور الجديدة')}<PasswordInput t={t} name="next" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t('At least 8 characters.','8 أحرف على الأقل.')}</span></label>
-          <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<PasswordInput t={t} name="confirm" autoComplete="new-password" required minLength={8} maxLength={128}/></label>
+          <label className="field">{t('New password','كلمة المرور الجديدة')}<PasswordInput t={t} name="next" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX} aria-describedby="password-hint"/><span className="muted" id="password-hint" style={{fontSize:12}}>{t(...PASSWORD_RULE_TEXT)}</span></label>
+          <label className="field">{t('Confirm new password','تأكيد كلمة المرور الجديدة')}<PasswordInput t={t} name="confirm" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX}/></label>
         </div>
         {show(passwordNotice)}
         <div className="flex-row"><button className="btn" disabled={busy}>{t('Save password','حفظ كلمة المرور')}</button><button type="button" className="btn outline" disabled={busy} onClick={cancel}>{t('Cancel','إلغاء')}</button></div>

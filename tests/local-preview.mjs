@@ -48,7 +48,7 @@ const server=createServer(async(request,response)=>{
    const user=userFrom(request),value=JSON.parse(bytes.toString()||'{}');
    if(!user){response.statusCode=401;response.end(JSON.stringify({message:'Invalid fixture session'}));return}
    if(typeof value.password==='string'){
-    if(value.password.length<8){response.statusCode=422;response.end(JSON.stringify({code:'weak_password',message:'Weak password'}));return}
+    if(value.password.length<8||!/[A-Za-z]/.test(value.password)||!/[0-9]/.test(value.password)){response.statusCode=422;response.end(JSON.stringify({code:'weak_password',message:'Weak password'}));return}
     passwords.set(user.id,value.password);
    }
    if(typeof value.email==='string')user.new_email=value.email;
