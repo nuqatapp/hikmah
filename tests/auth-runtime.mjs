@@ -203,10 +203,15 @@ try {
   assert.equal(emailVerifications,checksBeforeChange+4);
   const signupUrl=origin+'/auth/signup';
   const consent={version:'2026-11-13',capacity:'guardian',relationship:'legal_guardian',accepted:true,legalCapacity:true,childDataConsent:true};
-  const signupBody={name:'Player',email:'test@example.invalid',password:'test-password-only',consent};
+  const signupBody={name:'Player',email:'test@example.invalid',password:'test-password-2026',consent};
   const signup=(body,source=origin)=>fetch(signupUrl,{method:'POST',headers:{Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)});
   assert.equal((await signup(signupBody,'https://evil.invalid')).status,403);
   assert.equal((await signup({...signupBody,consent:{...consent,childDataConsent:false}})).status,400);
+  for(const password of ['short-1','letters-only-password','1234567890123']){
+    const weak=await signup({...signupBody,password});
+    assert.equal(weak.status,400,'password rule (lib/password-rules.ts) is enforced on the server');
+    assert.equal((await weak.json()).code,'weak_password');
+  }
   assert.equal(signups,0,'invalid requests must not create Auth users');
   assert.equal((await signup(signupBody)).status,400,'unverified signup is rejected');
   assert.equal(signups,0);
