@@ -10,7 +10,7 @@ update hikmah.content set active = 0 where id in ('letters-2dbf403da3a7', 'lette
 update hikmah.content set prompt = 'متى اليوم الوطني السعودي؟' where id = 'mcq-12f01ac3ff07';
 
 -- 3. Cryptogram "تعلم من الخطأ وعدل": the hint for "من" was "بسبب", which is not its meaning here.
---    New hint "حرف جر" (a preposition), like the English cryptograms use "Connector" for AND.
+--    New hint "عكس إلى" (the opposite of "to"), clearer than a generic hint that fits many words.
 update hikmah.content
-   set clues = replace(clues, '{"word":"من","hint":"بسبب"}', '{"word":"من","hint":"حرف جر"}')
+   set clues = replace(clues, '{"word":"من","hint":"بسبب"}', '{"word":"من","hint":"عكس إلى"}')
  where id = 'cryptogram-6a60f28cf920';
