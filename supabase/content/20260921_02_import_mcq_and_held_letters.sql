@@ -5,9 +5,9 @@
 
 insert into hikmah.content(id,kind,locale,prompt,answer,choices,clues,explanation,active) values
 ('letters-8efac924c722','letters','ar','لا تشترِ خنزيرًا في كيس.','كيس','[]','[]','',1),
-('letters-2dbf403da3a7','letters','ar','الآلهة تعين من يعين نفسه.','نفسه','[]','[]','',1),
+('letters-2dbf403da3a7','letters','ar','الآلهة تعين من يعين نفسه.','نفسه','[]','[]','',0),
 ('letters-e0c85756a1dc','letters','en','Don''t buy a pig in a poke.','poke','[]','[]','',1),
-('letters-c71352e3ff76','letters','en','The gods help those who help themselves.','themselves','[]','[]','',1),
+('letters-c71352e3ff76','letters','en','The gods help those who help themselves.','themselves','[]','[]','',0),
 ('letters-2a9080f224cf','letters','en','A man is as old as he feels, and a woman as old as she looks.','feels','[]','[]','',1),
 ('letters-ee09d057c80f','letters','en','It is better to rule in hell than serve in heaven.','heaven','[]','[]','',1),
 ('letters-976382a906ec','letters','en','Give a man enough rope and he will hang himself.','rope','[]','[]','',1),
@@ -102,7 +102,7 @@ insert into hikmah.content(id,kind,locale,prompt,answer,choices,clues,explanatio
 ('mcq-c7d5f0f90a99','mcq','en','Which continent is the largest by area?','0','["Asia","Africa","Europe","South America"]','[]','',1),
 ('mcq-f36db47f208c','mcq','en','Which sea borders Saudi Arabia to the west?','0','["Red Sea","Arabian Gulf","Black Sea","Caspian Sea"]','[]','',1),
 ('mcq-a4ab7cc810c9','mcq','ar','ما هو نظام التشغيل؟','0','["برنامج يدير الجهاز","لغة برمجة","متصفح","قطعة عتاد"]','[]','',1),
-('mcq-12f01ac3ff07','mcq','ar','ما اسم اليوم الوطني السعودي؟','0','["23 سبتمبر","1 يناير","22 فبراير","10 رمضان"]','[]','',1),
+('mcq-12f01ac3ff07','mcq','ar','متى اليوم الوطني السعودي؟','0','["23 سبتمبر","1 يناير","22 فبراير","10 رمضان"]','[]','',1),
 ('mcq-2a42e231b0dd','mcq','ar','ما العضو المسؤول عن ضخ الدم؟','0','["القلب","الرئة","الكبد","المعدة"]','[]','',1),
 ('mcq-679ab6aac8cd','mcq','en','What organ is responsible for vision?','0','["Eye","Ear","Brain","Skin"]','[]','',1),
 ('mcq-214cd9994c10','mcq','ar','ما فائدة التخزين السحابي؟','0','["حفظ البيانات عبر الإنترنت","زيادة سرعة المعالج","تبريد الجهاز","تحسين الشاشة"]','[]','',1),
