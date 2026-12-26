@@ -12,16 +12,17 @@ import {gameErrorText, api,avatar,difficultyName,kinds,Loading,Picker,title,type
 import {PlayerCard} from './player-card';
 import {MatchBar} from './match-bar';
 import {BackIcon} from './back-arrow';
-// Guests keep nothing (Areej, 26 Dec 2026). A guest who refreshes the page of a running game, or opens it
-// again after the browser closed, starts clean. Only the first game screen after the page loaded can be a
-// refresh: moving between pages inside the site does not reload the document, so it never counts.
+// Guests keep nothing (Areej, 26 Dec 2026). A guest whose game page loads from scratch (a refresh, the
+// address opened again, or the browser's back button after leaving the site) starts clean. Only the first
+// game screen after the page loaded can be such a load: moving between pages inside the site does not
+// reload the document, so it never counts.
 let firstGameScreen=true;
 function pageWasRefreshed(id:string){
  if(!firstGameScreen)return false;
  firstGameScreen=false;
  try{
   const entry=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
-  if(entry?.type!=='reload')return false;
+  if(!entry)return false;
   const url=new URL(entry.name);
   return url.pathname==='/play'&&url.searchParams.get('id')===id;
  }catch{return false}
