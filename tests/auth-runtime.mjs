@@ -141,6 +141,43 @@ try {
   assert(!plainCallback.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_recovery=')),'an ordinary sign-in never opens the reset page');
   const missing=await fetch(origin+'/auth/callback?next=/admin',{redirect:'manual'});
   assert.equal(missing.headers.get('location'),'/login?error=callback');
+  // Some hosts (the live one does) copy the old query string onto a redirect whose address has none:
+  // /login?foo=1 answered with Location "/" lands on /?foo=1. Follow redirects the way such a host does,
+  // and make sure no path between "/", "/login" and "/auth/callback" loops (Google sign-in, 26 Dec 2026).
+  const healthBeforeWalks=healthEvents.length;
+  async function walkCarryingQuery(start,cookieHeader){
+   let path=start;const seen=[];
+   for(let hop=0;hop<8;hop++){
+    seen.push(path);
+    const response=await fetch(origin+path,{headers:cookieHeader?{Cookie:cookieHeader}:{},redirect:'manual'});
+    if(response.status<300||response.status>=400)return {status:response.status,path,seen};
+    let location=response.headers.get('location');
+    const from=new URL(origin+path);
+    if(!location.includes('?')&&from.search)location+=from.search;
+    path=new URL(location,origin).pathname+new URL(location,origin).search;
+   }
+   assert.fail('redirect loop: '+seen.join(' -> '));
+  }
+  const signedInWalks=[
+   ['/auth/callback?code=valid-code&next=%2F','/'],
+   ['/auth/callback?code=used-code&next=%2F','/'],
+   ['/?code=used-code&next=%2F','/'],
+   ['/?error=callback','/'],
+   ['/login?error=callback','/'],
+   ['/login?next=%2F&error=callback','/'],
+  ];
+  for(const [start,end] of signedInWalks){
+   const walk=await walkCarryingQuery(start,cookie+'; '+pkce);
+   assert.equal(walk.status,200,'signed in: '+walk.seen.join(' -> '));assert.equal(new URL(origin+walk.path).pathname,end,'signed in: '+walk.seen.join(' -> '));
+  }
+  for(const start of ['/?error=callback','/?code=bad-code','/login?error=callback','/auth/callback?code=bad-code&next=%2F']){
+   const walk=await walkCarryingQuery(start,'');
+   assert.equal(walk.status,200,'signed out: '+walk.seen.join(' -> '));assert.equal(new URL(origin+walk.path).pathname,'/login','signed out ends on sign-in: '+walk.seen.join(' -> '));
+  }
+  healthEvents.splice(healthBeforeWalks);// the bad codes above are deliberate
+  // An older email link that returns to "/" with a code still signs a signed-out visitor in.
+  const olderLink=await fetch(origin+'/?code=valid-code',{redirect:'manual'});
+  assert.match(olderLink.headers.get('location')||'',/^\/auth\/callback\?code=valid-code&next=%2F$/);
   // Email-change links: the hosted link returns through the callback, marked in `next`.
   const changeReturn=origin+'/auth/callback?next='+encodeURIComponent('/settings?email=check');
   const signedOutLogin=state=>'/login?next=%2Fsettings%23account&email='+state;
@@ -297,7 +334,7 @@ try {
   const erasedLogout=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:origin},redirect:'manual'});
   assert.equal(erasedLogout.status,303);assertSessionCleared(erasedLogout);
   assert(healthEvents.includes('confirm_failed'),'handled confirmation failures are counted');assert(!healthEvents.includes('callback_failed'),'a callback without a code is not a sign-in failure');
-  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, verified signup consent, browser-bound confirmation, email change in any browser, duplicate signup told to sign in, redirect isolation, logout and CSRF protection.');
+  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, no redirect loop when a host carries the query over, verified signup consent, browser-bound confirmation, email change in any browser, duplicate signup told to sign in, redirect isolation, logout and CSRF protection.');
 } finally {
   if(child.exitCode===null){const exited=once(child,'exit');child.kill('SIGTERM');await exited;}
   mock.closeAllConnections();await new Promise(r=>mock.close(r));
