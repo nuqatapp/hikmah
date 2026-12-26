@@ -36,7 +36,8 @@ export async function proxy(request: NextRequest) {
     });
     await client.auth.getClaims();
   }
-  if(mintGuest)response.cookies.set('hikmah_guest',guest!,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:86400*30});
+  // Browser-session cookie: a guest keeps nothing once the browser closes (see lib/site-identity.ts).
+  if(mintGuest)response.cookies.set('hikmah_guest',guest!,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/'});
   response.headers.set('Content-Security-Policy',policy);
   response.headers.set('Cache-Control', 'private, no-store');
   return response;

@@ -231,3 +231,16 @@ Order matters:
 3. Publish the frontend. Ahead of the backend it would show nine rounds in the rules text while rooms still have five, and Play again and the host's game picker would answer `Unknown action.`
 
 Rollback: redeploy the previous entry file (`2026-12-05-code-limit`) and republish the previous frontend. The widened check can stay; nine-round rooms created meanwhile play out normally on the older backend, which reads the round count from each room.
+
+
+### Google sign-in and nicknames (26 December 2026)
+
+A player who joins through Google (or any provider other than Hikmah's own email sign-up) starts with a neutral name such as "Player 2". Their Google name is never written as their public nickname. On their first visit the guardian and consent step also asks for a nickname, with the Google name offered in the box and a note that other players will see it; they keep it or change it. The suggestion comes from `/api/account/suggested-name`, returned only to that signed-in player. `lib/auth.ts` decides this from `app_metadata.provider`. The Google name itself stays only in Supabase Auth's private user record. Keep Google sign-in off in Supabase until this release is live.
+
+### Sign up with an email that already has an account (26 December 2026)
+
+Areej asked that a player who signs up with an email that already has an account is told so, with a Sign in button right in the message, and that a failed sign-in offers Create account and Forgot password buttons in the message. `/auth/signup` now answers 409 `account_exists` when Supabase returns a user with no identities (a confirmed account, email or Google). That answer comes only after the robot check and the signup guard's limits, so it cannot be used for fast bulk lookups, but anyone who passes them can learn that an email has an account; that is the accepted trade-off. An account that exists but was never confirmed still gets the normal "Check your email" answer, because Supabase sends it a new confirmation email. Sign-in does not look up emails: Supabase gives the same error for a wrong password and an unknown email, so the message stays "We couldn't sign you in... New here? Create an account." The typed email is carried to the other form.
+
+### Guests keep nothing (26 December 2026)
+
+Areej asked that guests can play and win but keep nothing, so that keeping games and HR is the reason to sign up. Site-only changes: the `hikmah_guest` cookie is now a browser-session cookie (no `maxAge`), the "Pick up where you left off" box shows only to signed-in players, and a guest who refreshes the page of a running game gets a clean "Your guest game has ended" screen (the old game is closed with `leave`). Moving between pages inside the site is not a refresh. During play a guest sees their HR counted on screen only, with the same amounts an account earns (`reward` in `lib/game/rules.ts`), and a line that it is lost on refresh. The backend still stores no wallet rows for guests. Not built, because it needs a backend change: moving a finished guest result into a new account. Until that exists, the end screen does not promise to save the result.
