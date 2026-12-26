@@ -13,7 +13,6 @@ export const SITE_INFO = {
 export const POLICY_LINKS = [
   ['/privacy', 'Privacy', 'الخصوصية'],
   ['/terms', 'Terms', 'الشروط'],
-  ['/refunds', 'Fees and refunds', 'الرسوم والاسترداد'],
   ['/cookies', 'Cookies', 'ملفات الارتباط'],
   ['/contact', 'Contact and data rights', 'التواصل وحقوق البيانات'],
   ['/licenses', 'Credits and licences', 'المصادر والتراخيص'],

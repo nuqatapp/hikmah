@@ -1,4 +1,4 @@
-export const publicPages=['/','/leaderboard','/privacy','/terms','/contact','/cookies','/refunds','/licenses'] as const;
+export const publicPages=['/','/leaderboard','/privacy','/terms','/contact','/cookies','/licenses'] as const;
 export const siteUrl='https://hikmahgame.com';
 export const pageTitles:Record<string,readonly [string,string]>={
   '/':['Wisdom games','ألعاب الحكمة'],
@@ -16,6 +16,5 @@ export const pageTitles:Record<string,readonly [string,string]>={
   '/terms':['Terms','الشروط'],
   '/cookies':['Cookies','ملفات الارتباط'],
   '/contact':['Contact','تواصل معنا'],
-  '/refunds':['Refunds','الاسترداد'],
   '/licenses':['Credits and licences','المصادر والتراخيص'],
 };

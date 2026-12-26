@@ -216,7 +216,7 @@ Maintain a processor/transfer assessment covering Supabase (Frankfurt), Netlify 
 
 Verify SMTP delivery, confirmation/reset templates, sender identity, session revocation and configured log/backup retention in the provider dashboards. Current application code sends no marketing campaigns. If marketing is added, obtain the applicable separate consent and implement a free working unsubscribe/suppression process before sending it.
 
-The game currently has no monetary checkout, subscription or paid HR. Re-review total prices, invoices, cancellation/refund rights and renewals before adding payments. Do not add unsupported outcome claims or fabricated reviews.
+The game currently has no monetary checkout, subscription or paid HR. The separate fees and refunds page was removed on 26 December 2026 because Hikmah takes no money; `/refunds` now redirects to `/terms`, whose "Free play and HR" section says play is free and HR points are not money. Bring back a fees page only if payments are added. Re-review total prices, invoices, cancellation/refund rights and renewals before adding payments. Do not add unsupported outcome claims or fabricated reviews.
 
 Keep evidence of logo/content ownership and permission for imported wording or images. Software notices are served at `/third-party-notices.txt`; regenerate them after dependency changes. The selected design self-hosts unmodified Lalezar and Readex Pro WOFF2 files. Their SIL OFL licences and Fontsource source/version credits are served under `/assets/fonts/`; preserve these notices when changing typography.
 
