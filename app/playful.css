@@ -64,3 +64,7 @@ label.btn:focus-within{outline:3px solid var(--ring);outline-offset:4px}
    and the sample puzzle card here on tablets and computers. The description
    text and the Start playing button keep their size. */
 @media(min-width:651px){.sample-stage{zoom:.85}}
+
+/* Back arrow on the sign-in and sign-up page (auth-form.tsx). */
+.auth-head{gap:10px;flex-wrap:nowrap}
+.auth-back{width:44px;height:44px;border:2px solid var(--border);color:var(--foreground);background:var(--card);box-shadow:0 3px 0 var(--shadow);flex-shrink:0}
