@@ -10,6 +10,7 @@ import {LegalLinks} from './legal-links';
 import {StorageNotice} from './storage-notice';
 import {emailChangeState,emailChangeText,type EmailChangeState} from '@/lib/supabase/email-change';
 import {AccountConsentFields,consentFromForm} from './account-consent-fields';
+import {PASSWORD_MAX,PASSWORD_MIN,PASSWORD_RULE_TEXT,passwordProblem} from '@/lib/password-rules';
 
 type Mode = 'signin' | 'signup' | 'forgot' | 'reset';
 function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string){
@@ -23,7 +24,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='signup_consent')return t('Accept the account terms and provide the required consent.','وافق على شروط الحساب وقدّم الموافقة المطلوبة.');
  if(code==='captcha')return t('Complete verification again.','أكمل التحقق مجددًا.');
  if(code==='name_taken')return t('That nickname is already taken. Choose another.','هذا الاسم المستعار مستخدم بالفعل. اختر اسمًا آخر.');
- if(code==='signup_fields')return t('Enter a nickname, email and password of at least 8 characters.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور من 8 أحرف على الأقل.');
+ if(code==='signup_fields')return t('Enter a nickname, email and password.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور.');
+ if(code==='weak_password'||code==='too_short'||code==='too_long')return t(...PASSWORD_RULE_TEXT);
  if(code==='invalid_credentials')return t('Sign-in failed. Check your email and password.','تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');
  if(code==='signin_rate')return t('Too many sign-in attempts. Wait about a minute, then try again.','محاولات دخول كثيرة. انتظر دقيقة تقريبًا ثم حاول مرة أخرى.');
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
@@ -68,6 +70,8 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     const email = String(form.get('email') || '').trim();
     const password = String(form.get('password') || '');
     try {
+      // Check a new password before it leaves the browser, with the same rule Supabase enforces.
+      if((mode==='signup'||mode==='reset')&&passwordProblem(password))throw Object.assign(new Error(PASSWORD_RULE_TEXT[0]),{code:'weak_password'});
       if(mode==='signup'){
         const response=await fetch('/auth/signup',{
           method:'POST',headers:{'Content-Type':'application/json'},
@@ -159,8 +163,8 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         {mode === 'signup' && <p>{t('All ages can play. If the player cannot legally consent, their legal guardian must create and manage the account using the guardian’s email. Choose a nickname, not a child’s real name.','يمكن لجميع الأعمار اللعب. إذا لم يملك اللاعب أهلية الموافقة، فعلى وليه النظامي إنشاء الحساب وإدارته ببريد الولي. اختر اسمًا مستعارًا وليس اسم الطفل الحقيقي.')}</p>}
         {mode === 'signup' && <label className="field">{t('Nickname', 'الاسم المستعار')}<input name="name" autoComplete="nickname" required minLength={2} maxLength={40}/></label>}
         {mode !== 'reset' && <label className="field">{t('Email', 'البريد الإلكتروني')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254}/></label>}
-        {mode !== 'forgot' && <label className="field">{t('Password', 'كلمة المرور')}<input name="password" type="password" dir="ltr" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? 1 : 8} maxLength={128}/>{mode !== 'signin' && <span className="muted">{t('At least 8 characters.', '8 أحرف على الأقل.')}</span>}</label>}
-        {mode === 'reset' && <label className="field">{t('Confirm password', 'تأكيد كلمة المرور')}<input name="confirm" type="password" autoComplete="new-password" dir="ltr" required minLength={8} maxLength={128}/></label>}
+        {mode !== 'forgot' && <label className="field">{t('Password', 'كلمة المرور')}<input name="password" type="password" dir="ltr" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? 1 : PASSWORD_MIN} maxLength={PASSWORD_MAX}/>{mode !== 'signin' && <span className="muted">{t(...PASSWORD_RULE_TEXT)}</span>}</label>}
+        {mode === 'reset' && <label className="field">{t('Confirm password', 'تأكيد كلمة المرور')}<input name="confirm" type="password" autoComplete="new-password" dir="ltr" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX}/></label>}
         {mode==='signup'&&<><AccountConsentFields t={t}/><SignupCaptcha key={captchaAttempt} arabic={arabic}/></>}
         {message && <p role={failed ? 'alert' : 'status'} className={'notice' + (failed ? ' error' : '')}>{authMessage(messageCode,message,t)}</p>}
         <button className="btn" disabled={busy} onClick={clearValidity}>{busy ? t('Please wait...', 'يرجى الانتظار...') : mode === 'signup' ? t('Create account', 'إنشاء حساب') : mode === 'forgot' ? t('Send reset link', 'إرسال رابط الاستعادة') : mode === 'reset' ? t('Save password', 'حفظ كلمة المرور') : t('Sign in', 'تسجيل الدخول')}</button>
