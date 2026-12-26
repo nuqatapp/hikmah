@@ -158,6 +158,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     <p className="muted">{t('Save your progress and play with friends.', 'احفظ تقدمك والعب مع أصدقائك.')}</p>
     {!configured ? <p role="status">{t('Sign-in is being configured. Solo play is available as a guest.', 'جارٍ إعداد تسجيل الدخول. يمكنك اللعب الفردي كضيف.')}</p> : <>
       {google && (mode === 'signin' || mode === 'signup') && <button type="button" className="btn outline" disabled={busy} onClick={withGoogle}>{t('Continue with Google', 'المتابعة باستخدام جوجل')}</button>}
+      {google && (mode === 'signin' || mode === 'signup') && <p className="muted auth-or" aria-hidden="true">{t('or use your email', 'أو استخدم بريدك الإلكتروني')}</p>}
       <form onSubmit={submit} onInvalidCapture={explainInvalid} className="stack">
         <p className="muted">{t('We use this information to operate your account. ','نستخدم هذه المعلومات لتشغيل حسابك. ')}<Link href="/privacy" target="_blank">{t('Privacy details','تفاصيل الخصوصية')}</Link></p>
         {mode === 'signup' && <p>{t('All ages can play. If the player cannot legally consent, their legal guardian must create and manage the account using the guardian’s email. Choose a nickname, not a child’s real name.','يمكن لجميع الأعمار اللعب. إذا لم يملك اللاعب أهلية الموافقة، فعلى وليه النظامي إنشاء الحساب وإدارته ببريد الولي. اختر اسمًا مستعارًا وليس اسم الطفل الحقيقي.')}</p>}
@@ -169,8 +170,9 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         {message && <p role={failed ? 'alert' : 'status'} className={'notice' + (failed ? ' error' : '')}>{authMessage(messageCode,message,t)}</p>}
         <button className="btn" disabled={busy} onClick={clearValidity}>{busy ? t('Please wait...', 'يرجى الانتظار...') : mode === 'signup' ? t('Create account', 'إنشاء حساب') : mode === 'forgot' ? t('Send reset link', 'إرسال رابط الاستعادة') : mode === 'reset' ? t('Save password', 'حفظ كلمة المرور') : t('Sign in', 'تسجيل الدخول')}</button>
       </form>
-      {mode === 'signin' && <><button type="button" className="back-link" disabled={busy} onClick={() => change('forgot')}>{t('Forgot password?', 'نسيت كلمة المرور؟')}</button><button type="button" className="back-link" disabled={busy} onClick={() => change('signup')}>{t('Create an account', 'إنشاء حساب جديد')}</button></>}
-      {(mode === 'signup' || mode === 'forgot') && <button type="button" className="back-link" disabled={busy} onClick={() => change('signin')}>{t('Back to sign in', 'العودة إلى تسجيل الدخول')}</button>}
+      {mode === 'signin' && <><button type="button" className="back-link" disabled={busy} onClick={() => change('forgot')}>{t('Forgot password?', 'نسيت كلمة المرور؟')}</button><button type="button" className="back-link" disabled={busy} onClick={() => change('signup')}>{t('New to Hikmah? Create an account', 'جديد في حكمة؟ أنشئ حسابًا')}</button></>}
+      {mode === 'signup' && <button type="button" className="back-link" disabled={busy} onClick={() => change('signin')}>{t('Already have an account? Sign in', 'لديك حساب؟ سجّل الدخول')}</button>}
+      {mode === 'forgot' && <button type="button" className="back-link" disabled={busy} onClick={() => change('signin')}>{t('Back to sign in', 'العودة إلى تسجيل الدخول')}</button>}
     </>}
     </>}
     <Link href="/" className="back-link">{t('Continue as a guest', 'المتابعة كضيف')}</Link>

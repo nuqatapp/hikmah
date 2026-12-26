@@ -43,6 +43,10 @@ try {
     assert.equal(response.status, 200, path);
     assert((await response.text()).includes('Hikmah'), path);
   }
+  // Signed-out visitors get no provider name suggestion.
+  const suggestion=await fetch(origin+'/api/account/suggested-name');
+  assert.equal(suggestion.status,200,'suggested-name');
+  assert.deepEqual(await suggestion.json(),{name:null},'no suggestion when signed out');
   // The fees and refunds page was removed; old links must land on the Terms page.
   const oldRefunds=await fetch(origin+'/refunds',{redirect:'manual'});
   assert.equal(oldRefunds.status,308,'/refunds redirect');

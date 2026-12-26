@@ -231,3 +231,8 @@ Order matters:
 3. Publish the frontend. Ahead of the backend it would show nine rounds in the rules text while rooms still have five, and Play again and the host's game picker would answer `Unknown action.`
 
 Rollback: redeploy the previous entry file (`2026-12-05-code-limit`) and republish the previous frontend. The widened check can stay; nine-round rooms created meanwhile play out normally on the older backend, which reads the round count from each room.
+
+
+### Google sign-in and nicknames (26 December 2026)
+
+A player who joins through Google (or any provider other than Hikmah's own email sign-up) starts with a neutral name such as "Player 2". Their Google name is never written as their public nickname. On their first visit the guardian and consent step also asks for a nickname, with the Google name offered in the box and a note that other players will see it; they keep it or change it. The suggestion comes from `/api/account/suggested-name`, returned only to that signed-in player. `lib/auth.ts` decides this from `app_metadata.provider`. The Google name itself stays only in Supabase Auth's private user record. Keep Google sign-in off in Supabase until this release is live.

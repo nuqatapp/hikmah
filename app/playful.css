@@ -48,3 +48,9 @@ label.btn:focus-within{outline:3px solid var(--ring);outline-offset:4px}
 /* Join a friend's room from the home page, shown in With friends mode. */
 .join-code{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-block:0 26px}.join-code h3{margin:0;font-size:16px;font-weight:700}.join-code input{flex:1 1 160px;max-width:220px;min-height:44px;background:var(--background);border:1px solid var(--input);border-radius:10px;padding:10px 13px;font:16px monospace;letter-spacing:.12em;color:var(--foreground)}
 .account-needed{display:grid;gap:12px}
+
+/* Guests see Sign up and Sign in side by side, as on most sites. On phones the pair gets its own row so both stay readable in English and Arabic. */
+.auth-links{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+.auth-links .btn{white-space:nowrap}
+@media(max-width:650px){.auth-links{order:2;width:100%;margin:0}.auth-links .btn{flex:1;min-height:44px;padding:8px 12px;font-size:14px}}
+.auth-or{display:flex;align-items:center;gap:12px;margin:0;font-size:13px}.auth-or::before,.auth-or::after{content:'';flex:1;border-top:1px solid var(--border)}
