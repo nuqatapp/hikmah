@@ -35,16 +35,16 @@ The word in brackets is the name used in the code and the database.
 
 | Rule | Playing alone | Playing with friends |
 | --- | --- | --- |
-| Account needed | No. Guests can play | Yes |
+| Account needed | No. Guests can play, but nothing is saved for them | Yes |
 | Players | 1 | 2 to 5 |
 | Puzzles | 10, no clock | 9 rounds, the same puzzle for everyone |
 | Tries | 3 in word games, 1 in Multiple Choice | The same |
 | Who wins | | The first right answer wins the round. Most rounds wins the match. Equal scores are a draw |
-| Going away | Come back any time | More than 2 minutes away and you are out |
+| Going away | Come back any time. For a guest, a refresh ends the game | More than 2 minutes away and you are out |
 
 Every game starts easy and gets harder.
 
-**HR points** are the game's own points. They are not money. A new account gets 20. A right answer earns 3 to 7, more for a fast one, and only the first time a player solves that puzzle. Skipping a puzzle in a solo game costs 5.
+**HR points** are the game's own points. They are not money. A new account gets 20. A right answer earns 3 to 7, more for a fast one, and only the first time a player solves that puzzle. Skipping a puzzle in a solo game costs 5. A guest sees their points on the screen, but only an account keeps them.
 
 ## Where things are
 

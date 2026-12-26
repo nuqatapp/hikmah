@@ -1,4 +1,5 @@
 'use client';
+// The link behind every "Sign up" and "Sign in" button. It remembers the page the player was on.
 import Link from 'next/link';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
 import type {ComponentProps} from 'react';

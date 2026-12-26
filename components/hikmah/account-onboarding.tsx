@@ -1,4 +1,5 @@
 'use client';
+// The first-visit step after signing in: choose a nickname if needed, accept the terms, then play.
 import {useEffect,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {AccountConsentFields,consentFromForm} from './account-consent-fields';
@@ -9,6 +10,7 @@ import {gameErrorText,api,type Props,type Profile} from './shared';
 // real name is never shown to other players unless they keep it on purpose.
 const neutralName=/^Player( \d+)?$/;
 
+// Shown by app/hikmah.tsx until the current terms are accepted. The nickname box appears only for a neutral name.
 export function AccountOnboarding({t,profile,onProfileChange,onAccepted}:{t:Props['t'];profile:Profile|null;onProfileChange:(profile:Profile|null)=>void;onAccepted:()=>Promise<void>}){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [suggested,setSuggested]=useState<string|null>(null);
@@ -19,6 +21,7 @@ export function AccountOnboarding({t,profile,onProfileChange,onAccepted}:{t:Prop
   fetch('/api/account/suggested-name',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(live&&typeof d?.name==='string')setSuggested(d.name)}).catch(()=>{});
   return()=>{live=false};
  },[askName]);
+ // Saves the nickname first, then the consent, then lets the player in.
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault();setBusy(true);setError('');
   const form=new FormData(event.currentTarget);

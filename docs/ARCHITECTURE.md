@@ -237,7 +237,7 @@ Good to know:
 | Netlify | Runs the website, makes test copies, starts the daily clean-up | `netlify.toml`, `netlify/functions/` |
 | Supabase | Login, database, photos, game backend. Project in Frankfurt | `lib/supabase/`, `db/raw.ts`, `backend/` |
 | Resend | Delivers the emails that Supabase login sends | Set in Supabase, not in the code. Texts in `supabase/templates/` |
-| Google | Sign in with Google. The button turns on by itself when Supabase has it switched on | `app/login/page.tsx`, `app/auth/callback/` |
+| Google | Sign in with Google. The button turns on by itself when Supabase has it switched on. The player picks a nickname first, so their Google name is not shown to others unless they keep it | `app/login/page.tsx`, `app/auth/callback/`, `account-onboarding.tsx` |
 | Sentry (EU) | Error reports with nothing personal in them | `lib/monitoring/`, `app/api/monitoring/` |
 | GitHub | Keeps the code, runs the checks | `.github/workflows/checks.yml` |
 
@@ -256,7 +256,7 @@ There are two running copies of the backend with the same code: `hikmah-api-inte
 | Earn and keep HR, skip, upload a photo, report a puzzle | | Yes | Yes |
 | Edit puzzles, suspend players, see health | | | Yes |
 
-- `proxy.ts` gives each new visitor a guest id.
+- `proxy.ts` gives each new visitor a guest id. It ends when the browser closes, so a guest keeps no games and no HR.
 - `lib/site-identity.ts` decides who the player is, from the checked login. The backend trusts only this.
 - A signed-in player must also have accepted the current terms (`lib/policy.ts`).
 - There is one administrator, stored in `site_settings`. A new account can never become one by itself.

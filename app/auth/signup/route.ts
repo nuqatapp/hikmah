@@ -1,3 +1,5 @@
+// POST /auth/signup: creates a new account from the sign-up form.
+// The order matters: same website, form fields, password rule, robot check, limits, then the account itself.
 import {verifySignupChallenge} from '@/lib/signup-challenge';
 import {cookies} from 'next/headers';
 import {proxyBackend} from '@/lib/backend-proxy';
@@ -9,8 +11,10 @@ import {noteAuthFailure} from '@/lib/monitoring/health';
 import {PASSWORD_RULE_TEXT,passwordProblem} from '@/lib/password-rules';
 
 const headers={'Cache-Control':'no-store'};
+// An answer the browser must not keep. "code" tells the form which message to show in the player's language.
 const reply=(body:object,status=200)=>Response.json(body,{status,headers});
 
+// Creates the account, saves the consent and asks Supabase to send the confirmation email.
 export async function POST(request:Request) {
   const origin=request.headers.get('origin');
   const host=request.headers.get('host')||new URL(request.url).host;

@@ -1,9 +1,11 @@
 'use client';
+// The page that opens from an email link: confirm the email, reset the password or change the email.
 import {useEffect,useRef} from 'react';
 import {BrandLogo} from './brand-logo';
 import Link from 'next/link';
 import {useUiLocale} from './use-locale';
 import {BackArrow} from './back-arrow';
+// "automatic" sends the form by itself, so a player in the same browser does not press a button.
 export function EmailConfirmation({token,type,automatic}:{token:string;type:string;automatic:boolean}) {
   const {locale,setLocale}=useUiLocale(),ar=locale==='ar';
   const t=(en:string,arabic:string)=>ar?arabic:en;

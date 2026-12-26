@@ -1,4 +1,6 @@
 'use client';
+// The frame around every game screen: the menu on top, the links at the bottom, and the chosen screen between them.
+// Each page in app/ gives a "view" name, and this file opens the matching screen from components/hikmah/.
 import Link from 'next/link';
 import {SignInLink} from '@/components/hikmah/sign-in-link';
 import { Admin } from '@/components/hikmah/admin';
@@ -18,6 +20,8 @@ import {AccountOnboarding} from '@/components/hikmah/account-onboarding';
 import {AccountMenu} from '@/components/hikmah/account-menu';
 import { ArrowRight,Coins,Moon,Settings,Sun,User } from 'lucide-react';
 import { useCallback,useEffect,useRef,useState } from 'react';
+// Loads the player's dashboard once and hands it to the open screen. A signed-in player who has not accepted
+// the current terms sees AccountOnboarding first, on every screen except Settings.
 export default function Hikmah({view='home',signedInitially=false,invite}:{view?:View;signedInitially?:boolean;invite?:string}){
  const {locale,setLocale,dark,setDark}=useUiLocale();
  const [puzzleLanguage,setPuzzleLanguage]=useState<PuzzleLanguage>('auto'),[data,setData]=useState<any>(null),[error,setError]=useState('');
@@ -47,6 +51,7 @@ export default function Hikmah({view='home',signedInitially=false,invite}:{view?
  const signed=data?.signedIn??signedInitially;const p:Profile|null=data?.profile||null;
  const onProfileChange=useCallback((profile:Profile|null)=>setData((previous:any)=>({...previous,profile})),[]);
  const questionLocale=puzzleLanguage==='auto'?locale:puzzleLanguage;
+ // Remembers the language of the puzzles. It can differ from the language of the buttons.
  function changePuzzleLanguage(value:PuzzleLanguage){
   setPuzzleLanguage(value);
   writePreference('hikmah_question_language',value);
