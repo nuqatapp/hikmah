@@ -3,7 +3,7 @@ import {useEffect,useRef,useState, type FormEvent, type MouseEvent} from 'react'
 import {BrandLogo} from './brand-logo';
 import {SignupCaptcha} from './signup-captcha';
 import Link from 'next/link';
-import {ArrowLeft,ArrowRight} from 'lucide-react';
+import {BackArrow} from './back-arrow';
 import {browserAuth} from '@/lib/supabase/client';
 import {safeNext} from '@/lib/supabase/config';
 import {useUiLocale} from './use-locale';
@@ -147,7 +147,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   }
   const titles = {signin: t('Welcome back.', 'مرحبًا بعودتك.'), signup: t('Join Hikmah.', 'انضم إلى حكمة.'), forgot: t('Reset your password.', 'أعد تعيين كلمة المرور.'), reset: t('Choose a new password.', 'اختر كلمة مرور جديدة.')};
   return <main className="shell main" lang={locale} dir={arabic ? 'rtl' : 'ltr'}><section className="panel stack" style={{maxWidth:480, margin:'0 auto'}}>
-    <div className="flex-row spread"><div className="flex-row auth-head">{/* Back arrow to the page the player came from (Areej, 26 Dec 2026). It sits at the start: left in English, right in Arabic. */}<Link href={safeNext(next)} className="icon-btn auth-back" aria-label={t('Back','رجوع')} title={t('Back','رجوع')}>{arabic?<ArrowRight size={20} aria-hidden="true"/>:<ArrowLeft size={20} aria-hidden="true"/>}</Link><Link href="/" className="brand"><BrandLogo arabic={arabic}/></Link></div><button type="button" className="btn outline" onClick={() => setLocale(arabic?'en':'ar')}>{arabic ? 'English' : 'العربية'}</button></div>
+    <div className="flex-row spread"><div className="flex-row auth-head">{/* Back arrow to the page the player came from (Areej, 26 Dec 2026). It sits at the start: left in English, right in Arabic. */}<BackArrow href={safeNext(next)} arabic={arabic} label={t('Back','رجوع')}/><Link href="/" className="brand"><BrandLogo arabic={arabic}/></Link></div><button type="button" className="btn outline" onClick={() => setLocale(arabic?'en':'ar')}>{arabic ? 'English' : 'العربية'}</button></div>
     {signupEmail ? <>
       <h1 ref={heading} tabIndex={-1} style={{fontSize:'2.3rem'}}>{t('Check your email','تحقق من بريدك الإلكتروني')}</h1>
       <p>{t('Registration submitted. Confirm your email to activate your account.','تم إرسال طلب التسجيل. أكّد بريدك الإلكتروني لتفعيل حسابك.')}</p>
