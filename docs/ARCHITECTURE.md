@@ -210,7 +210,7 @@ erDiagram
 | Table | What it keeps |
 | --- | --- |
 | `profiles` | One row per account. Guests have no row |
-| `content` | The puzzles. 1,847 in use on 26 December 2026: 1,038 Multiple Choice, 673 Missing Letters, 136 Cryptogram |
+| `content` | The puzzles. 1,907 in use on 26 December 2026: 1,098 Multiple Choice, 673 Missing Letters, 136 Cryptogram |
 | `rooms` | One row per game. A solo game is a room with one player |
 | `members` | Who is in which room, and when their screen last asked |
 | `rounds` | The puzzles dealt to a room, and how each round ended |
@@ -297,6 +297,6 @@ These do not change how Hikmah works. They make the next change cheaper.
 | Open up the packed code in `play.tsx`, `admin.tsx`, `journey.tsx`, `leaderboard.tsx`, `lobby.tsx`, `preferences.tsx`, `app/hikmah.tsx`, `service.ts` and `game-route.ts` | Some lines hold a whole screen, up to 5,700 characters |
 | Split `service.ts` into rooms, answers and players | It does three jobs |
 | Let an automatic formatter keep the style | Files are written in different styles today |
-| Keep a private copy of all puzzles | About 940 live puzzles are only in the database, not in a file |
+| Save a private copy of all puzzles every month | About 1,000 live puzzles are only in the database, not in a file here |
 | One place for the leaderboard points | The same numbers are written in two files |
 | Translate the last three consent errors, and count three newer actions by name on the Health tab | They show in English only, or under "other" |

@@ -2,15 +2,15 @@
 
 The game reads its puzzles from the database table `hikmah.content`. This folder keeps the files that filled or fixed it.
 
-**On 26 December 2026 the live game has 1,847 active puzzles:**
+**On 26 December 2026 the live game has 1,907 active puzzles:**
 
 | | Arabic | English |
 | --- | --- | --- |
-| Multiple Choice (`mcq`) | 518 | 520 |
+| Multiple Choice (`mcq`) | 548 | 550 |
 | Missing Letters (`letters`) | 251 | 422 |
 | Cryptogram (`cryptogram`) | 59 | 77 |
 
-Four more are switched off. The first 80 came from `lib/game/seed.json`, 828 came from the files below, and about 940 were added to the live database without a file here.
+Four more are switched off. The first 80 came from `lib/game/seed.json`, 828 came from the files below, and about 1,000 were added to the live database without a file here. The newest are 30 school questions, each in both languages.
 
 ## Add or fix puzzles
 
