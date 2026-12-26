@@ -6,15 +6,22 @@
 
 export const AVATAR_MAX_SIDE=512;
 export type AvatarProblem='format'|'dimensions'|'metadata';
+// A photo we will not store, and why.
 export class AvatarImageError extends Error{constructor(public problem:AvatarProblem){super('Avatar image rejected: '+problem)}}
 export type AvatarImage={bytes:Uint8Array;type:'image/png'|'image/jpeg'|'image/webp';ext:'png'|'jpg'|'webp';width:number;height:number};
 type Parsed={type:AvatarImage['type'];ext:AvatarImage['ext'];width:number;height:number;parts:Uint8Array[];metadata:boolean};
 
+// Stops with an AvatarImageError.
 const bad=(problem:AvatarProblem='format'):never=>{throw new AvatarImageError(problem)};
+// Reads letters from the file.
 const ascii=(b:Uint8Array,at:number,length:number)=>String.fromCharCode(...b.subarray(at,at+length));
+// Reads a 4-byte number, biggest part first (PNG).
 const u32be=(b:Uint8Array,at:number)=>((b[at]<<24)|(b[at+1]<<16)|(b[at+2]<<8)|b[at+3])>>>0;
+// Reads a 4-byte number, smallest part first (WebP).
 const u32le=(b:Uint8Array,at:number)=>((b[at+3]<<24)|(b[at+2]<<16)|(b[at+1]<<8)|b[at])>>>0;
+// Reads a 3-byte number, smallest part first (WebP).
 const u24le=(b:Uint8Array,at:number)=>b[at]|(b[at+1]<<8)|(b[at+2]<<16);
+// Glues the kept pieces into one file.
 function join(parts:Uint8Array[]){
   const out=new Uint8Array(parts.reduce((sum,part)=>sum+part.length,0));
   let at=0;for(const part of parts){out.set(part,at);at+=part.length}
@@ -120,6 +127,7 @@ function webp(b:Uint8Array):Parsed{
   return {type:'image/webp',ext:'webp',width,height,parts:[riff,...body],metadata};
 }
 
+// Works out the picture type from its first bytes, not from its name.
 function parse(b:Uint8Array):Parsed{
   if(b.length>=24&&u32be(b,0)===0x89504e47&&u32be(b,4)===0x0d0a1a0a)return png(b);
   if(b.length>=4&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff)return jpeg(b);

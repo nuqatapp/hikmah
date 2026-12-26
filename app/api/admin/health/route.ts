@@ -1,3 +1,4 @@
+// GET /api/admin/health: the data behind the Health tab in /admin.
 import {BACKEND_VERSION} from '@/backend/version';
 import {getCurrentUser} from '@/lib/auth';
 import {proxyBackend} from '@/lib/backend-proxy';

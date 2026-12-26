@@ -1,9 +1,12 @@
 'use client';
+// The terms and guardian questions. Used on the sign-up form and by account-onboarding.tsx.
+// lib/policy.ts checks the same answers again on the server.
 import {useState} from 'react';
 import Link from 'next/link';
 import {ACCOUNT_POLICY_VERSION,type AccountCapacity} from '@/lib/policy';
 import type {Props} from './shared';
 
+// Reads the answers out of a submitted form, in the shape lib/policy.ts expects.
 export function consentFromForm(form:FormData) {
  return {
   version:ACCOUNT_POLICY_VERSION,
@@ -15,6 +18,7 @@ export function consentFromForm(form:FormData) {
  };
 }
 
+// The questions. The extra guardian questions appear only when a guardian manages the account.
 export function AccountConsentFields({t}:{t:Props['t']}){
  const [capacity,setCapacity]=useState<AccountCapacity>('self');
  return <>

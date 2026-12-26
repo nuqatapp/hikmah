@@ -1,3 +1,6 @@
+// Every message the game backend can give a player, in English and Arabic.
+// The backend throws the exact English text and this list finds its code, so a new message must be added here first.
+
 export const gameErrors={
   signin:["Sign in to continue.","سجّل الدخول للمتابعة."],
   suspended:["This account is suspended.","هذا الحساب موقوف."],
@@ -57,6 +60,7 @@ export const gameErrors={
   over_request_rate_limit:["Too many requests. Try again later.","طلبات كثيرة. حاول لاحقًا."],
 } as const;
 
+// The code for an English message, or "request_failed" when it is not in the list.
 export function gameErrorCode(message:string){
   return Object.entries(gameErrors).find(([, [english]])=>english===message)?.[0]||'request_failed';
 }

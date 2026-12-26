@@ -1,3 +1,4 @@
+// Facts about the site shown on the legal pages: name, contact, operator and the date of the privacy page.
 import {ACCOUNT_POLICY_VERSION} from './policy';
 export const SITE_INFO = {
   name: 'Hikmah | حكمة',

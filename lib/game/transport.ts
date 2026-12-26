@@ -1,3 +1,4 @@
+// How the screens talk to the backend, and how its errors become words in the right language.
 import {gameErrors} from './errors';
 import type {Locale} from './rules';
 import {noteBackendVersion} from '../monitoring/backend-version';

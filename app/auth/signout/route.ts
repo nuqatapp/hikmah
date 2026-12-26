@@ -1,5 +1,7 @@
+// POST /auth/signout: signs out of this device only.
 import {serverAuth} from '@/lib/supabase/server';
 import {cookies} from 'next/headers';
+// Ends the session at Supabase, clears the login cookies and returns to the home page.
 export async function POST(request: Request) {
   const origin = request.headers.get('origin');
   const host = request.headers.get('host') || new URL(request.url).host;

@@ -39,6 +39,7 @@ export async function reprocess(bytes,format){
   return sanitizeAvatar(new Uint8Array(output)).bytes;
 }
 
+// Goes through every stored photo and reports, or with --apply cleans, the ones that need it.
 async function main(){
   const base=env.SUPABASE_URL,key=env.SUPABASE_SERVICE_ROLE_KEY,apply=argv.includes('--apply');
   if(!base||!key){console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.');exit(2)}

@@ -1,3 +1,6 @@
+// Packs backend/ and everything it uses into one file for Supabase: supabase/functions/hikmah-api/index.js.
+// Run it with `pnpm run build:backend` after changing backend/, lib/game/ or db/, and commit the result.
+// It does not put anything live. See "Releasing the backend" in docs/OPERATIONS.md.
 import {mkdirSync, writeFileSync} from 'node:fs';
 const esbuild = await import('esbuild');
 mkdirSync('supabase/functions/hikmah-api', {recursive: true});

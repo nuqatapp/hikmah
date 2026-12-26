@@ -1,3 +1,4 @@
+// Page /play?id=...: one game, solo or with friends. The screen is components/hikmah/play.tsx.
 import Hikmah from '@/app/hikmah';
 import {getCurrentUser} from '@/lib/auth';
 export const dynamic='force-dynamic';

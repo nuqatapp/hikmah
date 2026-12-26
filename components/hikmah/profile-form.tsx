@@ -1,4 +1,5 @@
 'use client';
+// Settings > Profile: the photo and the display name.
 import {Check,Trash2,Upload} from 'lucide-react';
 import {useState} from 'react';
 import {AvatarCropper} from './avatar-cropper';
@@ -14,6 +15,7 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
   const photo=uploaded===undefined?profile.avatar:uploaded;
   // A notice keeps both languages (or the error itself) so it follows a language switch while visible.
   const [notice,setNotice]=useState<{saved:[string,string]}|{error:string}|null>(null);
+  // Saves the name. The backend refuses a name another player already uses.
   async function save(event:React.FormEvent) {
     event.preventDefault();setBusy(true);setNotice(null);
     try {
@@ -23,6 +25,7 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
     } catch(error) {setNotice({error:(error as Error).message})}
     finally {setBusy(false)}
   }
+  // A photo was chosen: check its size, then open the cropper.
   function pick(input:HTMLInputElement) {
     const file=input.files?.[0];
     // Clearing the input lets the same photo be chosen again after a cancel.
@@ -32,6 +35,7 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
     if(file.size>25*1024*1024){setNotice({error:'Choose a photo up to 25 MB.'});return}
     setPicked(file);
   }
+  // Sends the cropped photo.
   async function upload(file:File) {
     setBusy(true);setNotice(null);
     try {
@@ -44,6 +48,7 @@ export function ProfileForm({t,profile,refresh}:Pick<Props,'t'|'refresh'>&{profi
     } catch(error) {setNotice({error:(error as Error).message})}
     finally {setBusy(false);setPicked(null)}
   }
+  // Goes back to the first letter of the name.
   async function removePhoto() {
     setBusy(true);setNotice(null);
     try {

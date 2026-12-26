@@ -1,7 +1,9 @@
 'use client';
+// The bar above the puzzle during a match with friends: scores, round and clock.
 import {Crown,Timer} from 'lucide-react';
 import {title,type Props,type RoomState} from './shared';
 
+// Seconds as minutes and seconds, for example 1:05.
 const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 
 // Everything a player needs to follow a match at a glance: the score, which round it is,

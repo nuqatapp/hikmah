@@ -1,3 +1,4 @@
+// One set of privacy-safe Sentry settings, used by the browser and the server.
 import {parseDsn} from './reporter.mjs';
 import {scrubBreadcrumb,scrubEvent} from './scrub.mjs';
 
@@ -10,11 +11,13 @@ const dataCollection={
   databaseQueryData:false,queues:false,stackFrameVariables:false,
 };
 
+// The Sentry project address, or nothing when reporting is off or the address is not in the EU.
 export function monitoringDsn(){
   // NEXT_PUBLIC_SENTRY_DSN is inlined for the browser; the same project receives server events.
   return parseDsn(process.env.NEXT_PUBLIC_SENTRY_DSN)?.dsn;
 }
 
+// The settings themselves. Think twice before switching anything on: see docs/OPERATIONS.md.
 export function monitoringOptions(surface:'browser'|'next-server'|'next-edge'){
   const dsn=monitoringDsn();
   return {

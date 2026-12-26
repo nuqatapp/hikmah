@@ -1,11 +1,17 @@
+// The game backend's menu. Every request from the site names an "action", and this file sends it to the right rule.
+// The rules themselves are in lib/game/service.ts. To add an action: add it here, and add its name to the list in
+// backend/health.ts so its failures are counted under its own name.
 import {NextRequest,NextResponse} from './http';
 import {init,identity,dashboard,createRoom,joinRoom,rematch,configureRoom,inviteInfo,startRoom,leaveRoom,roomState,roomPlayer,playerStats,submit,passRound,advance,requireAccount,requireAdmin,one,many,run,batch,profile,nameTaken,GameError} from '@/lib/game/service';
 import {type Kind,type Locale,normalize,nameKey,estimateDifficulty} from '@/lib/game/rules';
 import {healthSummary} from './health';
 import {accountConsent,requireAccountConsent,acceptAccountConsent,exportAccountData,requestAccountErasure} from '@/lib/game/privacy';
 export const dynamic='force-dynamic';
+// A JSON answer that is never cached.
 function json(data:unknown,status=200){return NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}})}
+// Turns a known game error into a clear answer. Anything unexpected is passed up and reported as a fault.
 function error(e:unknown){if(e instanceof GameError)return json({error:e.message,code:e.code},e.status);throw e}
+// Actions that read: export, dashboard, room, room-player, lobby, invite, leaderboard, profile, admin, health.
 export async function GET(req:NextRequest){try{await init();const q=req.nextUrl.searchParams,action=q.get('action')||'dashboard';const u=await identity();
  if(action==='export')return json(await exportAccountData());
  if(action==='dashboard')return json({...await dashboard(u),consent:await accountConsent(u)});
@@ -23,6 +29,8 @@ export async function GET(req:NextRequest){try{await init();const q=req.nextUrl.
  if(action==='health'){await requireAdmin();return json(await healthSummary());}
  throw new GameError('Unknown request.',404);
  }catch(e){return error(e)}}
+// Actions that change something. A signed-in player must be allowed to play (not suspended, terms accepted) first;
+// only accepting the terms and deleting the account skip that check.
 export async function POST(req:NextRequest){try{const origin=req.headers.get('origin');if(origin&&origin!==req.nextUrl.origin)throw new GameError('Request origin is not allowed.',403);if(Number(req.headers.get('content-length'))>40000)throw new GameError('Request is too large.');const b:any=await req.json();if(!b||typeof b!=='object'||typeof b.action!=='string')throw new GameError('Invalid request.');await init();const u=await identity();if(u.signed&&!['delete','consent'].includes(b.action)){await requireAccount();await requireAccountConsent(u)}
  switch(b.action){
  case 'create':return json(await createRoom(b.kind as Kind,b.locale as Locale,b.mode==='multi'?'multi':'solo',u));
