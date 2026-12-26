@@ -6,6 +6,7 @@ import {type Kind,type Locale} from '@/lib/game/rules';
 import {ArrowRight,Check,Coins,Globe,User,Users} from 'lucide-react';
 import {useState,type FormEvent} from 'react';
 import {HowToPlay} from './how-to-play';
+import {startGame} from '@/lib/game/start-game';
 import {api,isActiveGameConflict,kinds,PuzzleLanguagePicker,StartGameError,title,type ActiveGame,type Props} from './shared';
 
 // The small drawing at the top of each game card.
@@ -47,7 +48,7 @@ export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguag
   try {
    // Rooms need an account. A guest is asked to sign in first; afterwards Play together opens with the chosen game.
    if(mode==='multi'&&!signed){setBusy('');setAccount('/multiplayer?kind='+kind);return}
-   const r=await api('create',{kind,locale:questionLocale,mode});router.push('/play?id='+r.id)}
+   const r=await startGame({kind,locale:questionLocale,mode},active.map(game=>game.id));router.push('/play?id='+r.id)}
   catch(e){
    const message=(e as Error).message;
    if(isActiveGameConflict(message))await refresh();
