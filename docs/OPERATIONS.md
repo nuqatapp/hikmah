@@ -244,3 +244,13 @@ Areej asked that a player who signs up with an email that already has an account
 ### Guests keep nothing (26 December 2026)
 
 Areej asked that guests can play and win but keep nothing, so that keeping games and HR is the reason to sign up. Site-only changes: the `hikmah_guest` cookie is now a browser-session cookie (no `maxAge`), the "Pick up where you left off" box shows only to signed-in players, and a guest who refreshes the page of a running game gets a clean "Your guest game has ended" screen (the old game is closed with `leave`). Moving between pages inside the site is not a refresh. During play a guest sees their HR counted on screen only, with the same amounts an account earns (`reward` in `lib/game/rules.ts`), and a line that it is lost on refresh. The backend still stores no wallet rows for guests. Not built, because it needs a backend change: moving a finished guest result into a new account. Until that exists, the end screen does not promise to save the result.
+
+## When the game server is waking up
+
+The game server can take a moment to wake up after a quiet time or a new release. The site now handles that quietly:
+
+- **Reading** (the games list, a game's state): if the answer fails quickly, the site asks again up to two times (after 0.3 and 0.9 seconds). A clear "no" from the server, or a request that ran out of time, is not repeated.
+- **Starting a game** (the Play button): if the first answer is unclear, the site waits a second and looks at the player's open games. If the new game is there, it opens it. If not, and the first request was quick, it asks once more. If the first request was slow or timed out, it does not ask again, because the server may still be making that game. So one press never makes two games.
+- **Moves** (answers, skips, leaving) are still sent only once. They are never repeated by the site.
+
+Code: `lib/game/transport.ts` and `lib/game/start-game.ts`. Tests: `tests/game-transport.mjs`.
