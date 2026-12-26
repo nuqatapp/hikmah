@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
     return [
       {source: '/signin-with-chatgpt', destination: '/login', permanent: false},
       {source: '/signout-with-chatgpt', destination: '/settings', permanent: false},
+      // The fees and refunds page was removed on 26 Dec 2026 because Hikmah takes no money.
+      // The Terms page covers free play and HR points, so old links go there.
+      {source: '/refunds', destination: '/terms', permanent: true},
     ];
   },
 };
