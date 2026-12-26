@@ -17,11 +17,14 @@ import {LegalLinks} from '@/components/hikmah/legal-links';
 import {BrandLogo} from '@/components/hikmah/brand-logo';
 import {StorageNotice} from '@/components/hikmah/storage-notice';
 import {AccountOnboarding} from '@/components/hikmah/account-onboarding';
+import {neutralName,needsNicknameOnly} from '@/lib/account-first-visit';
 import {AccountMenu} from '@/components/hikmah/account-menu';
 import { ArrowRight,Coins,Moon,Settings,Sun,User } from 'lucide-react';
 import { useCallback,useEffect,useRef,useState } from 'react';
+import {cleanHomeAddress} from '@/lib/auth-leftovers';
 // Loads the player's dashboard once and hands it to the open screen. A signed-in player who has not accepted
-// the current terms sees AccountOnboarding first, on every screen except Settings.
+// the current terms sees AccountOnboarding first, on every screen except Settings. A Google player whose
+// nickname was never saved is asked for it again (see lib/account-first-visit.ts).
 export default function Hikmah({view='home',signedInitially=false,invite}:{view?:View;signedInitially?:boolean;invite?:string}){
  const {locale,setLocale,dark,setDark}=useUiLocale();
  const [puzzleLanguage,setPuzzleLanguage]=useState<PuzzleLanguage>('auto'),[data,setData]=useState<any>(null),[error,setError]=useState('');
@@ -32,6 +35,7 @@ export default function Hikmah({view='home',signedInitially=false,invite}:{view?
  useEffect(()=>{const saved=readPreference('hikmah_question_language','');
   // Previously English was saved automatically, while Arabic required a choice.
   setPuzzleLanguage(saved==='en'||saved==='ar'||saved==='auto'?saved:readPreference('hikmah_questions','')==='ar'?'ar':'auto');
+  const tidy=cleanHomeAddress(window.location.href);if(tidy)window.history.replaceState(null,'',tidy);
   const status=new URLSearchParams(window.location.search).get('erasure');if(status==='completed'||status==='pending'){setErasure(status);const url=new URL(window.location.href);url.searchParams.delete('erasure');window.history.replaceState(null,'',url.pathname+url.search+url.hash)}refresh()},[refresh]);
 
  useEffect(()=>{const context=(document as any).modelContext;if(!context?.registerTool)return;const lifecycle=new AbortController();try{Promise.resolve(context.registerTool({name:'start_solo_game',title:'Start a Hikmah solo game',description:'Create a ten-puzzle solo game and open its play screen. Existing active solo games must be finished or left first.',inputSchema:{type:'object',properties:{game:{type:'string',enum:['letters','mcq','cryptogram']},language:{type:'string',enum:['en','ar']}},required:['game','language'],additionalProperties:false},annotations:{readOnlyHint:false},async execute(input:any){if(!input||!kinds.includes(input.game)||!['en','ar'].includes(input.language))throw new Error('Choose a valid game and language.');const result=await api('create',{kind:input.game,locale:input.language,mode:'solo'});window.location.assign('/play?id='+result.id);return {id:result.id,status:'created',path:'/play?id='+result.id};}},{signal:lifecycle.signal})).catch(()=>{})}catch{}return()=>lifecycle.abort()},[]);
@@ -49,6 +53,13 @@ export default function Hikmah({view='home',signedInitially=false,invite}:{view?
  // The server already knows whether this visitor has a session. Until the profile
  // arrives, a signed-in visitor must not be offered "Sign in".
  const signed=data?.signedIn??signedInitially;const p:Profile|null=data?.profile||null;
+ // A Google player whose nickname was never saved (for example the page was reloaded after the name was
+ // refused) still has the neutral "Player N" name. Ask for the nickname again. Hikmah's own email accounts
+ // chose their nickname at sign-up, so the server offers no provider name for them and they are not asked.
+ const [providerName,setProviderName]=useState<string|null|undefined>(undefined);
+ const nameMissing=signed&&!!data?.consent?.accepted&&!!p&&neutralName.test(p.name);
+ useEffect(()=>{if(!nameMissing||providerName!==undefined)return;let live=true;fetch('/api/account/suggested-name',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(live)setProviderName(typeof d?.name==='string'?d.name:null)}).catch(()=>{if(live)setProviderName(null)});return()=>{live=false}},[nameMissing,providerName]);
+ const askNicknameOnly=needsNicknameOnly({signed,consentAccepted:!!data?.consent?.accepted,name:p?.name,providerName})&&view!=='settings';
  const onProfileChange=useCallback((profile:Profile|null)=>setData((previous:any)=>({...previous,profile})),[]);
  const questionLocale=puzzleLanguage==='auto'?locale:puzzleLanguage;
  // Remembers the language of the puzzles. It can differ from the language of the buttons.
@@ -62,5 +73,5 @@ export default function Hikmah({view='home',signedInitially=false,invite}:{view?
   <div className="flex-row">{active.map(game=><Link key={game.id} href={'/play?id='+encodeURIComponent(game.id)}>
    {t('Resume game','تابع اللعبة')} · {title(game.kind,locale)} · {game.mode==='multi'?t('Friends','الأصدقاء'):t('Solo','فردي')}<ArrowRight size={16}/>
   </Link>)}</div>
- </section>}{signed&&data?.consent&&!data.consent.accepted&&view!=='settings'?<AccountOnboarding t={t} profile={p} onProfileChange={onProfileChange} onAccepted={refresh}/>:view==='home'?<Home {...props} active={active}/>:view==='play'?<Play {...props}/>:view==='multiplayer'?<Lobby {...props} active={active} invite={invite}/>:view==='leaderboard'?<Leaderboard {...props}/>:view==='profile'?<Journey {...props}/>:view==='settings'?<Preferences {...props} dark={dark} setDark={setDark} setLocale={setLocale}/>:<Admin {...props}/>}</main><footer className="footer"><span>Hikmah / حكمة</span>{p?.isAdmin&&<Link href="/admin">{t('Administration','الإدارة')}</Link>}<LegalLinks arabic={locale==='ar'}/></footer><StorageNotice arabic={locale==='ar'}/></div>
+ </section>}{signed&&data?.consent&&!data.consent.accepted&&view!=='settings'?<AccountOnboarding t={t} profile={p} onProfileChange={onProfileChange} onAccepted={refresh}/>:askNicknameOnly?<AccountOnboarding t={t} profile={p} onProfileChange={onProfileChange} onAccepted={refresh} consentDone/>:view==='home'?<Home {...props} active={active}/>:view==='play'?<Play {...props}/>:view==='multiplayer'?<Lobby {...props} active={active} invite={invite}/>:view==='leaderboard'?<Leaderboard {...props}/>:view==='profile'?<Journey {...props}/>:view==='settings'?<Preferences {...props} dark={dark} setDark={setDark} setLocale={setLocale}/>:<Admin {...props}/>}</main><footer className="footer"><span>Hikmah / حكمة</span>{p?.isAdmin&&<Link href="/admin">{t('Administration','الإدارة')}</Link>}<LegalLinks arabic={locale==='ar'}/></footer><StorageNotice arabic={locale==='ar'}/></div>
 }

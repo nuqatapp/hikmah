@@ -29,6 +29,10 @@ export async function GET(request: Request) {
     const signedIn = !!(client && (await client.auth.getUser()).data.user);
     return leave(emailChangeDestination(url.searchParams.has('error') || url.searchParams.has('error_code') ? 'expired' : 'opened', signedIn));
   }
+  // Already signed in: a code that no longer works was most likely used a moment ago
+  // (a host can carry it over to the next page). Go on to the page instead of
+  // showing a sign-in error, which would bounce a signed-in visitor between pages.
+  if (code && client && (await client.auth.getUser()).data.user) return leave(safeNext(url.searchParams.get('next')));
   // A request without a code is a stray visit, not a failed sign-in.
   if (code) await noteAuthFailure('callback_failed',url.origin);
   return new Response(null, {status: 303, headers: {Location: '/login?error=callback', 'Cache-Control': 'no-store'}});

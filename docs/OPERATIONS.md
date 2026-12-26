@@ -147,3 +147,13 @@ Areej asked that a player who signs up with an email that already has an account
 ### Guests keep nothing (26 December 2026)
 
 Areej asked that guests can play and win but keep nothing, so that keeping games and HR is the reason to sign up. Site-only changes: the `hikmah_guest` cookie is now a browser-session cookie (no `maxAge`), the "Pick up where you left off" box shows only to signed-in players, and a guest who refreshes the page of a running game gets a clean "Your guest game has ended" screen (the old game is closed with `leave`). Moving between pages inside the site is not a refresh. During play a guest sees their HR counted on screen only, with the same amounts an account earns (`reward` in `lib/game/rules.ts`), and a line that it is lost on refresh. The backend still stores no wallet rows for guests. Not built, because it needs a backend change: moving a finished guest result into a new account. Until that exists, the end screen does not promise to save the result.
+
+## Google sign-in: two fixes (26 Dec 2026)
+
+**Redirect loop.** The live host copies the old query string onto a redirect whose address has none (for example `/login?foo=1` answered with "go to /" lands on `/?foo=1`). After a Google sign-in this carried the used sign-in code back to the home page, which sent it to the callback again, which failed, and so on (ERR_TOO_MANY_REDIRECTS). Now:
+- The home page sends a code or an error on only for a visitor who is **not** signed in. A signed-in visitor just sees the home page, and the page removes the leftover code or error from the address bar (`lib/auth-leftovers.ts`).
+- The callback (`app/auth/callback/route.ts`): if a code fails while the visitor is already signed in, it goes on to the page instead of showing a sign-in error.
+- Older email links that return to "/" with a code still work for a signed-out visitor.
+- Test: `tests/auth-runtime.mjs` follows redirects the way such a host does and fails on any loop.
+
+**Google first visit.** The game server refuses a nickname change until the account terms are accepted, but the first-visit step saved the nickname first, so every Google sign-up stopped on "Review the account terms and guardian choices before playing with an account." Now the step saves the terms first, then the nickname (`lib/account-first-visit.ts`). If the nickname is refused, the player stays on the step with the message and can try again, and their public name stays the neutral "Player N". If they reload at that point, they are asked only for the nickname. Hikmah's own email accounts are never asked again. Test: `tests/account-first-visit.mjs`.

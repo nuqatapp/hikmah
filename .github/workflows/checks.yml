@@ -40,6 +40,7 @@ jobs:
       - run: node tests/privacy-lifecycle.mjs
       - run: node tests/room-polling.mjs
       - run: node tests/game-transport.mjs
+      - run: node tests/account-first-visit.mjs
       - run: node tests/backend-proxy.mjs
       - run: node tests/monitoring-scrub.mjs
       - run: node tests/avatar-privacy.mjs
