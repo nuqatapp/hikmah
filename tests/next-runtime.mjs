@@ -38,11 +38,15 @@ try {
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   assert(ready, 'Next.js did not start: ' + output);
-  for (const path of ['/', '/play', '/multiplayer', '/profile', '/leaderboard', '/settings', '/admin', '/login','/privacy','/terms','/refunds','/cookies','/contact','/licenses']) {
+  for (const path of ['/', '/play', '/multiplayer', '/profile', '/leaderboard', '/settings', '/admin', '/login','/privacy','/terms','/cookies','/contact','/licenses']) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
     assert((await response.text()).includes('Hikmah'), path);
   }
+  // The fees and refunds page was removed; old links must land on the Terms page.
+  const oldRefunds=await fetch(origin+'/refunds',{redirect:'manual'});
+  assert.equal(oldRefunds.status,308,'/refunds redirect');
+  assert.equal(new URL(oldRefunds.headers.get('location'),origin).pathname,'/terms','/refunds goes to /terms');
   for (const path of ['/robots.txt','/sitemap.xml','/manifest.webmanifest','/favicon.ico','/favicon.svg','/favicon.png','/icon-512.png','/apple-touch-icon.png','/brand/hikmah_lockup-mark-right_color.svg','/brand/hikmah_lockup-mark-left_white.svg','/share.png']){
     assert.equal((await fetch(origin+path)).status,200,path);
   }
