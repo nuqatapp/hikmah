@@ -1,4 +1,5 @@
 'use client';
+// The Health tab in /admin: is the backend the right version, what failed today, and did the daily clean-up run?
 import {AlertTriangle,CheckCircle2,RefreshCw} from 'lucide-react';
 import {useCallback,useEffect,useState} from 'react';
 import {Loading,type Props} from './shared';
@@ -26,6 +27,7 @@ function grouped(rows:Failure[],kind:Failure['kind']){
 
 const icon={display:'inline',verticalAlign:'-3px'} as const;
 
+// Loads the health data. Returns null if it could not be read.
 async function fetchHealth():Promise<Health|null>{
   try{
     const response=await fetch('/api/admin/health',{cache:'no-store',signal:AbortSignal.timeout(30_000)});
@@ -33,6 +35,7 @@ async function fetchHealth():Promise<Health|null>{
   }catch{return null}
 }
 
+// The tab itself. A failed refresh keeps the last good numbers on screen and says so.
 export function AdminHealth({t,locale}:Pick<Props,'t'|'locale'>){
   const [data,setData]=useState<Health|null>(null),[error,setError]=useState(false),[busy,setBusy]=useState(true),[loadedAt,setLoadedAt]=useState(0);
   const apply=useCallback((result:Health|null)=>{

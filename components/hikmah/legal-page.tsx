@@ -1,4 +1,5 @@
 'use client';
+// One layout for the privacy, terms, cookies, contact and licenses pages. The words are in lib/legal-content.ts.
 import Link from 'next/link';
 import {LEGAL_CONTENT,type LegalPageId} from '@/lib/legal-content';
 import {SITE_INFO} from '@/lib/site-info';
@@ -6,6 +7,7 @@ import {LegalLinks} from './legal-links';
 import {useUiLocale} from './use-locale';
 import {BackArrow} from './back-arrow';
 
+// Shows one legal page in the chosen language, with the operator's contact details at the end.
 export function LegalPage({page}:{page:LegalPageId}) {
  const {locale,setLocale}=useUiLocale(),ar=locale==='ar',index=ar?1:0,content=LEGAL_CONTENT[page];
  return <div className="shell" lang={locale} dir={ar?'rtl':'ltr'}>

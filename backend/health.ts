@@ -1,3 +1,4 @@
+// Counts what goes wrong, for the Health tab in /admin.
 import {withDatabase,type createConnection} from '../db/raw';
 import {many,one,run} from '../lib/game/service';
 
@@ -9,9 +10,11 @@ export type RequestMeta={resource:string;action:string;kind?:'auth'|'game';sql?:
 const actions=new Set(['dashboard','export','room','room-player','lobby','invite','leaderboard','profile','admin','health','create','join','start','leave','answer','skip','next','report','content','ban','archive','resolve','consent','delete','get','post','signup_rejected','callback_failed','confirm_failed']);
 const resources=new Set(['game','avatar','signup-guard','signup-consent','maintenance','site']);
 export const siteAuthReasons=['signup_rejected','callback_failed','confirm_failed'];
+// The hour as text, for example 2026-12-26T17. One counter per hour.
 const hourKey=(time:number)=>new Date(time).toISOString().slice(0,13);
 const increment="INSERT INTO site_settings(key,value) VALUES(?,'1') ON CONFLICT(key) DO UPDATE SET value=CAST(CAST(site_settings.value AS INTEGER)+1 AS TEXT)";
 
+// Adds one to this hour's counter for this kind of failure.
 export async function recordFailure(sql:Connection,meta:RequestMeta,status:number) {
   const resource=resources.has(meta.resource)?meta.resource:'other',action=actions.has(meta.action)?meta.action:'other';
   const kind=meta.kind||(status===401||status===403||resource.startsWith('signup-')?'auth':'game');
@@ -20,10 +23,12 @@ export async function recordFailure(sql:Connection,meta:RequestMeta,status:numbe
   try{await Promise.race([withDatabase(sql,()=>run(increment,key)),new Promise(resolve=>setTimeout(resolve,2000))])}catch{}
 }
 
+// Remembers how the last daily clean-up went.
 export async function recordMaintenance(sql:Connection,result:Record<string,unknown>) {
   try{await withDatabase(sql,()=>run('INSERT INTO site_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value','health:maintenance',JSON.stringify({...result,at:Date.now()})))}catch{}
 }
 
+// Deletes counters older than 48 hours.
 export async function pruneHealth() {
   await run("DELETE FROM site_settings WHERE key LIKE 'health:h:%' AND key<?",'health:h:'+hourKey(Date.now()-2*86400_000));
 }

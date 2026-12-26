@@ -1,3 +1,4 @@
+// Sends backend crashes to Sentry, with nothing personal in them.
 import {env} from 'node:process';
 import {createReporter} from '../lib/monitoring/reporter.mjs';
 import {BACKEND_VERSION} from './version';

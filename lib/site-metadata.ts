@@ -1,3 +1,5 @@
+// The site's address, its public pages, and each page's title in English and Arabic.
+
 export const publicPages=['/','/leaderboard','/privacy','/terms','/contact','/cookies','/licenses'] as const;
 export const siteUrl='https://hikmahgame.com';
 export const pageTitles:Record<string,readonly [string,string]>={

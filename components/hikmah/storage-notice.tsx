@@ -1,8 +1,10 @@
 'use client';
+// The small note about cookies at the bottom of the page.
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {SITE_INFO} from '@/lib/site-info';
 
+// Shown until the visitor closes it, and again when the policy version changes.
 export function StorageNotice({arabic=false}:{arabic?:boolean}) {
   const [visible,setVisible]=useState(false);
   useEffect(()=>{try{setVisible(localStorage.getItem('hikmah_storage_notice')!==SITE_INFO.policyVersion)}catch{setVisible(true)}},[]);

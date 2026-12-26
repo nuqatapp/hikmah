@@ -1,3 +1,4 @@
+// Settings for the website build: safety headers, old addresses that moved, and error reporting.
 import {contentSecurityPolicy} from './lib/content-security';
 import type { NextConfig } from "next";
 import {withSentryConfig} from '@sentry/nextjs/config';

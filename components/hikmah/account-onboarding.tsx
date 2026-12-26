@@ -1,4 +1,5 @@
 'use client';
+// The first-visit step after signing in: choose a nickname if needed, accept the terms, then play.
 import {useEffect,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {AccountConsentFields,consentFromForm} from './account-consent-fields';
@@ -9,6 +10,7 @@ import {gameErrorText,api,type Props,type Profile} from './shared';
 // real name is never shown to other players unless they keep it on purpose.
 import {neutralName,saveFirstVisit} from '@/lib/account-first-visit';
 
+// Shown by app/hikmah.tsx until the current terms are accepted. The nickname box appears only for a neutral name.
 // consentDone: the terms were accepted earlier but the nickname was not saved (for example the page
 // was reloaded after the name was refused). Then only the nickname is asked for.
 export function AccountOnboarding({t,profile,onProfileChange,onAccepted,consentDone=false}:{t:Props['t'];profile:Profile|null;onProfileChange:(profile:Profile|null)=>void;onAccepted:()=>Promise<void>;consentDone?:boolean}){

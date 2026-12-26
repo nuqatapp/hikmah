@@ -1,3 +1,4 @@
+// Starts error reporting in the player's browser. Off when no Sentry address is set.
 import * as Sentry from '@sentry/nextjs';
 import {onBackendVersion} from '@/lib/monitoring/backend-version';
 import {monitoringOptions} from '@/lib/monitoring/options';

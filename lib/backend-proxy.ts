@@ -1,3 +1,5 @@
+// The bridge between the website and the game backend. Only the website's server holds the private key, so the
+// browser never talks to the backend directly.
 import 'server-only';
 import {backendToken,clientKey} from './request-guard';
 import {siteIdentity} from './site-identity';
@@ -5,6 +7,8 @@ import {noteBackendVersion} from './monitoring/backend-version';
 import {reportServerFailure} from './monitoring/server';
 
 export type BackendResource='game' | 'avatar' | 'signup-consent' | 'signup-guard' | 'email-guard' | 'health-event';
+// Checks the request came from our own pages, adds the key and the player's checked identity, sends it on, and
+// passes the answer back. Any failure becomes one friendly "temporarily unavailable" message.
 export async function proxyBackend(request: Request, resource: BackendResource, proof?:string) {
   let stage='configuration';
   try {

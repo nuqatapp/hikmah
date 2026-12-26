@@ -1,3 +1,4 @@
+// Rebuilds public/third-party-notices.txt, the licence list. How to run it: THIRD_PARTY_NOTICES.md.
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {createRequire} from 'node:module';

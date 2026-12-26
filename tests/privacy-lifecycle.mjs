@@ -1,3 +1,4 @@
+// Checks accepting the terms, downloading data, deleting an account and the daily clean-up.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {build} from 'esbuild';

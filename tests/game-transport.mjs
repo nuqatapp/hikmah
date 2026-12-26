@@ -1,3 +1,4 @@
+// Checks lib/game/transport.ts: each request is sent once, and errors come back in the right language.
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdtempSync,rmSync} from 'node:fs';

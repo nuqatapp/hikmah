@@ -1,3 +1,4 @@
+// GET /api/account/suggested-name: used once, on a new player's first visit, to offer a nickname.
 import {getCurrentUser} from '@/lib/auth';
 
 // The name a sign-in provider such as Google gave for the signed-in player, so the first-visit

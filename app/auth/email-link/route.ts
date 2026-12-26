@@ -1,3 +1,4 @@
+// POST /auth/email-link: sends a confirmation email again, or a password-reset email.
 import {proxyBackend} from '@/lib/backend-proxy';
 import {backendToken,keyedDigest} from '@/lib/request-guard';
 import {serverAuth} from '@/lib/supabase/server';
@@ -7,9 +8,12 @@ import {safeNext} from '@/lib/supabase/config';
 // confirmation and the password reset. Both pass a per-visitor and
 // per-address limit first, so the form cannot be used to flood an inbox.
 const headers={'Cache-Control':'no-store'};
+// A JSON answer that is never cached.
 const reply=(body:object,status=200)=>Response.json(body,{status,headers});
+// The answer when a visitor or an address has asked for too many emails.
 const limited=()=>reply({code:'over_email_send_rate_limit',error:'Email requests are temporarily limited. Try again later.'},429);
 
+// Checks the request, applies the email limits, then asks Supabase to send the email.
 export async function POST(request:Request) {
   const origin=request.headers.get('origin');
   const host=request.headers.get('host')||new URL(request.url).host;

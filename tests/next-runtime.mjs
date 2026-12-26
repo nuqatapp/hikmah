@@ -1,3 +1,4 @@
+// Starts the built website with a pretend game backend and checks pages, guests, cookies and security headers.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
@@ -5,6 +6,7 @@ import {once} from 'node:events';
 
 const token = 'a'.repeat(64);
 let calls = 0;
+// A pretend game backend that repeats what it received, so the test can check what the website sent.
 const backend = createServer(async (request, response) => {
   assert.equal(request.headers['x-hikmah-server-token'], token);
   calls++;

@@ -1,3 +1,4 @@
+// POST /auth/confirm/verify: does the confirming for the page above it.
 import {serverAuth} from '@/lib/supabase/server';
 import {cookies} from 'next/headers';
 import {createClient} from '@supabase/supabase-js';
@@ -6,6 +7,8 @@ import {noteAuthFailure} from '@/lib/monitoring/health';
 import {emailChangeDestination} from '@/lib/supabase/email-change';
 import {readSignupMarker,recoveryCookie,recoveryCookieOptions,recoveryWindowSeconds,signupBrowserCookie,validEmailTokenHash} from '@/lib/supabase/email-token';
 
+// Checks the request came from this site, asks Supabase to accept the email token, then signs the player in
+// (sign-up), opens the reset page (password reset) or reports the result (email change).
 export async function POST(request:Request) {
   const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
   const fail=()=>new Response(null,{status:303,headers:{...headers,Location:'/login?error=callback'}});

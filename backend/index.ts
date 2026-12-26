@@ -1,3 +1,11 @@
+// The front door of the game backend. It runs inside Supabase as an Edge Function, next to the database.
+//
+// Order of work for each request: check the site's private key, handle the few system requests (sign-up limits,
+// email limits, daily clean-up), work out who the player is, apply limits, then hand over to backend/game-route.ts
+// or backend/avatar-route.ts inside one database transaction.
+//
+// This is the source. `pnpm run build:backend` packs it into supabase/functions/hikmah-api/index.js. Never edit
+// that built file by hand.
 import {createHash} from 'node:crypto';
 import {run,nameTaken} from '../lib/game/service';
 import {reserveRequest,codeMissesExceeded,recordCodeMiss} from './request-guard';
@@ -16,6 +24,8 @@ import {BACKEND_VERSION} from './version';
 
 export {BACKEND_VERSION};
 
+// True when the player details sent by the site have exactly the shape we expect: a guest id, or an account id
+// that matches its Supabase login.
 function validActor(value: any): value is Actor {
   return value && typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 200 &&
     typeof value.name === 'string' && value.name.length <= 200 && typeof value.signed === 'boolean' &&
@@ -35,6 +45,7 @@ export async function handleBackend(request: Request): Promise<Response> {
   catch{const headers=new Headers(response.headers);headers.set('X-Hikmah-Backend-Version',BACKEND_VERSION);return new Response(response.body,{status:response.status,headers})}
 }
 
+// Does the work for one request. handleBackend above adds the release label and counts failures.
 async function route(request: Request, meta: RequestMeta): Promise<Response> {
   if (request.method !== 'POST') return Response.json({error: 'Method not allowed.'}, {status: 405});
   const token = request.headers.get('x-hikmah-server-token');

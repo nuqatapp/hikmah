@@ -1,3 +1,6 @@
+// The browser's safety list: which places this site may load code, pictures and data from.
+
+// Builds the list. A new outside service must be added here, or browsers will block it.
 export function contentSecurityPolicy(nonce?:string){
   const dev=process.env.NODE_ENV==='development';
   const auth=process.env.NEXT_PUBLIC_SUPABASE_URL;

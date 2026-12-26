@@ -1,3 +1,4 @@
+// Page /profile (My journey). The screen is components/hikmah/journey.tsx.
 import Hikmah from '@/app/hikmah';
 import {getCurrentUser} from '@/lib/auth';
 export const dynamic='force-dynamic';

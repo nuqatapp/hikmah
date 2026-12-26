@@ -1,3 +1,4 @@
+// POST /auth/recovery: closes the password-reset window after the new password is saved.
 import {cookies} from 'next/headers';
 import {recoveryCookie,recoveryCookieOptions} from '@/lib/supabase/email-token';
 // Called once the new password is saved: the reset page closes again straight away.

@@ -1,3 +1,5 @@
+// Privacy work that must finish even if something fails halfway: deleting accounts, deleting files, and the daily
+// clean-up that netlify/functions/privacy-maintenance.mjs starts.
 import {env} from 'node:process';
 import {bucket,withDatabase,type createConnection} from '../db/raw';
 import {one,many,run} from '../lib/game/service';
@@ -5,9 +7,12 @@ import {pruneHealth,recordMaintenance} from './health';
 import {reportBackendFailure} from './monitoring';
 
 type Connection=ReturnType<typeof createConnection>;
+// Whether this login has asked for its account to be deleted.
 export async function hasErasureJob(sql:Connection,authId:string) {
   return withDatabase(sql,()=>one('SELECT status FROM account_erasure_jobs WHERE auth_user_id=?',authId));
 }
+// The last two steps of deleting an account: the photo file, then the Supabase login. The game data is already
+// gone by now. Returns false if a step failed; the job stays "pending" and the daily run tries again.
 export async function finishErasure(sql:Connection,authId:string) {
   const job=await withDatabase(sql,()=>one('SELECT * FROM account_erasure_jobs WHERE auth_user_id=?',authId));
   if(!job||job.status==='completed')return true;
@@ -29,6 +34,7 @@ export async function finishErasure(sql:Connection,authId:string) {
     return false;
   }
 }
+// The daily clean-up. Records how it went, so the Health tab can show it.
 export async function runPrivacyMaintenance(sql:Connection) {
   try{
     const result=await maintain(sql);
@@ -39,6 +45,8 @@ export async function runPrivacyMaintenance(sql:Connection) {
     throw error;
   }
 }
+// The clean-up itself: unfinished file and account deletions, old limit counters, old guest games, matches
+// everyone walked away from, and old health counters.
 async function maintain(sql:Connection) {
   const files=await withDatabase(sql,()=>many('SELECT path FROM storage_deletion_jobs ORDER BY requested_at LIMIT 20'));
   let filesCompleted=0;

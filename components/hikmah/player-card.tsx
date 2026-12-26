@@ -1,4 +1,5 @@
 'use client';
+// The small card that opens when you press another player's name during a match.
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {BookOpen,Trophy} from 'lucide-react';
 import {useEffect,useState} from 'react';

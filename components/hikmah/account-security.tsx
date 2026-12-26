@@ -1,4 +1,6 @@
 'use client';
+// Settings > Account: shows the email, and lets a player change the password or the email.
+// Players who signed in with Google see a note instead, because Google manages theirs.
 import {createClient} from '@supabase/supabase-js';
 import {Eye,EyeOff,KeyRound,Mail} from 'lucide-react';
 import {useEffect,useRef,useState, type ComponentProps, type FormEvent} from 'react';
@@ -12,9 +14,12 @@ type Account={email:string;pending:string;password:boolean};
 // A notice keeps both languages (or the error code) so it follows a language switch while visible.
 type Notice={done:[string,string]}|{code:string}|null;
 type Open='password'|'email'|null;
+// Keeps an error's code, so the message can be shown in either language.
 const failure=(error:unknown):Notice=>({code:String((error as {code?:unknown})?.code||'')});
+// An error that carries one of the codes handled in message() below.
 const coded=(code:string)=>Object.assign(new Error(code),{code});
 
+// The words shown for each error code, in the current language.
 function message(code:string,t:Props['t']) {
   if(code==='wrong_password'||code==='current_password_mismatch'||code==='invalid_credentials')return t('The current password is not correct.','كلمة المرور الحالية غير صحيحة.');
   if(code==='mismatch')return t('The new passwords do not match.','كلمتا المرور الجديدتان غير متطابقتين.');
@@ -38,6 +43,7 @@ async function confirmPassword(email:string,password:string) {
   await verifier.auth.signOut({scope:'local'}).catch(()=>{});
 }
 
+// The signed-in email, a new email still waiting to be confirmed, and whether there is a password at all.
 async function readAccount():Promise<Account|null> {
   try {
     const {data:{user}}=await browserAuth().auth.getUser();
@@ -58,6 +64,7 @@ function PasswordInput({t,...input}:{t:Props['t']}&ComponentProps<'input'>) {
   </span>;
 }
 
+// The whole Account section.
 export function AccountSecurity({t}:{t:Props['t']}) {
   const [account,setAccount]=useState<Account|null>(null),[busy,setBusy]=useState(false);
   // Result of an email-change link that returned here, read once from the address.
@@ -71,6 +78,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
     return()=>{active=false};
   },[]);
 
+  // Checks the new password against lib/password-rules.ts, checks the current one, saves, and signs out other devices.
   async function changePassword(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form=event.currentTarget,data=new FormData(form);
@@ -92,6 +100,7 @@ export function AccountSecurity({t}:{t:Props['t']}) {
     } catch(error) {setPasswordNotice(failure(error))}
     finally {setBusy(false)}
   }
+  // Checks the current password, then asks Supabase to send the confirmation emails. Nothing changes until they are opened.
   async function changeEmail(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form=event.currentTarget,data=new FormData(form);

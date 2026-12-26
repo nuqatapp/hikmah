@@ -1,3 +1,6 @@
+// All the words of the legal pages, each as a pair: [English, Arabic]. Change both together.
+// If the terms change in meaning, also change the version in lib/policy.ts, so players are asked again.
+
 type Pair=readonly [string,string];
 type Section={heading:Pair;body:Pair};
 export type LegalPageId='privacy'|'terms'|'cookies'|'contact'|'licenses';

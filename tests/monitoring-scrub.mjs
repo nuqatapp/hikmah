@@ -1,3 +1,4 @@
+// Checks that error reports never carry emails, names, tokens or addresses.
 import assert from 'node:assert/strict';
 import {scrubEvent,scrubText,scrubUrl,scrubBreadcrumb} from '../lib/monitoring/scrub.mjs';
 import {createReporter,parseDsn} from '../lib/monitoring/reporter.mjs';

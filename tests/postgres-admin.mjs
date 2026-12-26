@@ -1,3 +1,4 @@
+// Runs the BUILT backend file against a real Postgres database, with the live migrations applied. Used by GitHub's checks.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';

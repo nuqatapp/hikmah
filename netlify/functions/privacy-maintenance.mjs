@@ -1,6 +1,7 @@
 /* global Netlify */
 import {createReporter} from '../../lib/monitoring/reporter.mjs';
 
+// Asks the backend to run its daily clean-up, and fails if any job is still unfinished.
 async function maintain(state) {
   const base=Netlify.env.get('HIKMAH_BACKEND_URL'),token=Netlify.env.get('HIKMAH_BACKEND_TOKEN');
   if(!base||!token)throw new Error('Privacy maintenance is not configured.');
@@ -13,6 +14,7 @@ async function maintain(state) {
   if(result.erasureJobsChecked!==result.erasureJobsCompleted||result.storageJobsChecked!==result.storageJobsCompleted)throw new Error('Some privacy cleanup jobs remain pending.');
 }
 
+// Runs every day at 03:00 UTC, which is 6:00 in the morning in Saudi Arabia (see "schedule" below).
 export default async function privacyMaintenance() {
   const state={version:'unknown',status:'none'};
   try{await maintain(state)}

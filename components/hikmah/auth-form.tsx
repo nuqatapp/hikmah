@@ -1,4 +1,6 @@
 'use client';
+// The sign-in box. One form with four faces: sign in, sign up, forgot password and choose a new password.
+// Used by /login and /reset-password.
 import {useEffect,useRef,useState, type FormEvent, type MouseEvent} from 'react';
 import {BrandLogo} from './brand-logo';
 import {SignupCaptcha} from './signup-captcha';
@@ -14,6 +16,7 @@ import {AccountConsentFields,consentFromForm} from './account-consent-fields';
 import {PASSWORD_MAX,PASSWORD_MIN,PASSWORD_RULE_TEXT,passwordProblem} from '@/lib/password-rules';
 
 type Mode = 'signin' | 'signup' | 'forgot' | 'reset';
+// Turns a short error code from the server into a clear sentence in the player's language.
 function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string){
  if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit')return t('Email requests are temporarily limited. Try again later, or continue as a guest.','طلبات البريد محدودة مؤقتًا. حاول لاحقًا، أو تابع اللعب كضيف.');
  if(code==='email_address_not_authorized')return t('Account email is not available right now. Continue as a guest or contact support.','بريد الحساب غير متاح حاليًا. تابع كضيف أو تواصل مع الدعم.');
@@ -33,6 +36,7 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;
 }
+// "next" is the page the player came from. They return there after signing in.
 export function AuthForm({configured, google, next, reset = false, callbackError = false, emailChange = null, initialMode = 'signin'}: {
   configured: boolean; google: boolean; next: string; reset?: boolean; callbackError?: boolean; emailChange?: EmailChangeState | null; initialMode?: 'signin' | 'signup';
 }) {
@@ -51,6 +55,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
     const timeout=setTimeout(()=>setResendUntil(0),Math.max(0,resendUntil-Date.now()));
     return ()=>clearTimeout(timeout);
   },[resendUntil]);
+  // Sends the confirmation email again, at most once a minute.
   async function resend(){
     if(busy||resendUntil)return;
     setBusy(true);setResendStatus(null);
@@ -67,7 +72,9 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   const [failed, setFailed] = useState(callbackError || emailChange === 'expired');
   const [messageCode,setMessageCode]=useState(callbackError?'callback':emailChange?'email_change_'+emailChange:'');
   const t = (en: string, ar: string) => arabic ? ar : en;
+  // Switches between the four faces and clears the old message.
   function change(value: Mode) { setMode(value); setSignupEmail(''); setMessage(''); setMessageCode(''); setFailed(false); }
+  // One button for all four faces. Sign up and forgot password go through our own server first.
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(''); setMessageCode(''); setFailed(false);
     const form = new FormData(event.currentTarget);
@@ -126,6 +133,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   function clearValidity(event: MouseEvent<HTMLButtonElement>) {
     for (const field of Array.from(event.currentTarget.form?.elements || [])) (field as HTMLInputElement).setCustomValidity?.('');
   }
+  // Shows our own words, in English or Arabic, when a field is empty or wrong.
   function explainInvalid(event: FormEvent<HTMLFormElement>) {
     const field = event.target as unknown as HTMLInputElement, state = field.validity;
     if (!state || typeof field.setCustomValidity !== 'function') return;
@@ -135,6 +143,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
       : state.tooShort ? t('Too short. Minimum characters: ' + field.minLength + '.', 'قصير جدًا. الحد الأدنى لعدد الأحرف: ' + field.minLength + '.')
       : '');
   }
+  // Opens Google's page. Google sends the player back to /auth/callback.
   async function withGoogle() {
     setBusy(true); setMessage(''); setMessageCode(''); setFailed(false);
     try {

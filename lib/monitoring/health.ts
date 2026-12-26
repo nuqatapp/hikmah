@@ -1,3 +1,4 @@
+// Server side of the Health tab: counts sign-in failures and reads the latest errors from Sentry.
 import 'server-only';
 import {proxyBackend} from '../backend-proxy';
 import {parseDsn} from './reporter.mjs';

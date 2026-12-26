@@ -1,8 +1,10 @@
+// Page /: the home page. The screen is components/hikmah/home.tsx.
 import Hikmah from '@/app/hikmah';
 import {getCurrentUser} from '@/lib/auth';
 import {redirect} from 'next/navigation';
 import {safeNext} from '@/lib/supabase/config';
 export const dynamic='force-dynamic';
+// Some email links land here instead of on /auth/callback, so those are sent on first.
 export default async function Page({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
  const params=await searchParams;
  // Some hosts copy the old query onto a redirect to "/", so a signed-in visitor

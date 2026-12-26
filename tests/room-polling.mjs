@@ -1,3 +1,4 @@
+// Checks how the game screen asks the server for news: no double requests, no late answers, a stop when it should.
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -12,6 +13,7 @@ globalThis.__hooks={useState(value){const n=index++;return [n===0?'test-room':va
 globalThis.__roomApi=()=>{calls++;return new Promise((resolve,reject)=>pending.push({resolve,reject}))};
 const realSet=globalThis.setTimeout,realClear=globalThis.clearTimeout;
 globalThis.setTimeout=fn=>{timers.set(++nextTimer,fn);return nextTimer};globalThis.clearTimeout=id=>timers.delete(id);
+// Lets waiting promises finish before the next check.
 const flush=async()=>{for(let i=0;i<8;i++)await Promise.resolve()};
 try{
  await build({entryPoints:['components/hikmah/play.tsx'],outfile:join(dir,'play.mjs'),bundle:true,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'transport-hooks',setup(b){

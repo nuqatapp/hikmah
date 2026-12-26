@@ -1,3 +1,4 @@
+// The frame around every page: language, reading direction, light or dark, page title, icons and link previews.
 import {pageTitles,publicPages,siteUrl} from '@/lib/site-metadata';
 import type {Metadata} from 'next';
 import {cookies,headers} from 'next/headers';
@@ -6,6 +7,7 @@ import {preferredLocale} from '@/lib/ui-preferences';
 import './globals.css';
 import './playful.css';
 
+// The visitor's language and theme. A ?lang= in the address wins, then the saved choice, then the browser's language.
 async function preferences(){
   const [jar,request]=await Promise.all([cookies(),headers()]);
   const explicit=request.get('x-hikmah-language');
@@ -13,6 +15,8 @@ async function preferences(){
   const theme:'light'|'dark'=jar.get('hikmah_theme')?.value==='dark'?'dark':'light';
   return {locale,theme,explicit,path:request.get('x-hikmah-path')} as const;
 }
+// The page title, description, icons and share picture, in the visitor's language. Only the pages in
+// lib/site-metadata.ts are open to search engines.
 export async function generateMetadata():Promise<Metadata>{
   const {locale,explicit,path}=await preferences();
   const url=path&&publicPages.some(page=>page===path)?siteUrl+path:null;
@@ -26,6 +30,7 @@ export async function generateMetadata():Promise<Metadata>{
     icons:{icon:[{url:'/favicon.ico?v=3',sizes:'48x48'},{url:'/favicon.svg?v=3',type:'image/svg+xml'}],shortcut:'/favicon.ico?v=3',apple:'/apple-touch-icon.png?v=3'},
     ...(url&&{alternates:{canonical:explicit?url+'?lang='+explicit:url,languages:{ar:url+'?lang=ar',en:url+'?lang=en','x-default':url}}})};
 }
+// Sets language, direction and theme on the page itself, so Arabic and dark mode are right from the first moment.
 export default async function RootLayout({children}:{children:React.ReactNode}){
   const {locale,theme}=await preferences();
   return <html lang={locale} dir={locale==='ar'?'rtl':'ltr'} className={theme==='dark'?'dark':undefined}>

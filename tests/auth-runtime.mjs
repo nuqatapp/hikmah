@@ -1,3 +1,5 @@
+// Runs the built website against a pretend Supabase and checks sign-up, sign-in, email links, consent,
+// sign-out and account deletion from end to end. It uses no real accounts.
 import {solveChallenge} from 'altcha-lib';
 import {deriveKey} from 'altcha-lib/algorithms/pbkdf2';
 import assert from 'node:assert/strict';
@@ -8,6 +10,7 @@ import {once} from 'node:events';
 const uuid = '11111111-1111-4111-8111-111111111111';
 const user = {id:uuid, aud:'authenticated', role:'authenticated', email:'test@example.invalid', email_confirmed_at:'2026-01-01T00:00:00Z', is_anonymous:false, app_metadata:{provider:'email'}, user_metadata:{full_name:'Player', userId:'forged-admin', role:'admin'}, created_at:'2026-01-01T00:00:00Z'};
 const expires = Math.floor(Date.now()/1000)+3600;
+// Packs an object the way a login token is packed.
 const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const token = encode({alg:'HS256',typ:'JWT'}) + '.' + encode({sub:uuid, aud:'authenticated', role:'authenticated', exp:expires, iat:expires-3600}) + '.local-signature';
 const session = {access_token:token, refresh_token:'local-refresh', expires_at:expires, expires_in:3600, token_type:'bearer', user};
@@ -24,6 +27,7 @@ const consumedEmailTokens=new Set();
 const emailChangeHash='f'.repeat(64),firstOfTwoHash='9'.repeat(64);
 let emailGuard=200;const emailGuardDigests=[],sentLinks=[];
 const prefixedEmailToken='pkce_'+'b'.repeat(56);
+// The pretend Supabase and game backend. It answers like the real ones and counts what was asked.
 const mock = createServer(async (request,response) => {
   response.setHeader('Content-Type','application/json');
   if(request.url.startsWith('/auth/v1/user')) {
@@ -252,6 +256,7 @@ try {
   assert.equal(signups,0,'invalid requests must not create Auth users');
   assert.equal((await signup(signupBody)).status,400,'unverified signup is rejected');
   assert.equal(signups,0);
+  // Solves a real robot check, as a player's browser would.
   async function proof(){
     const challenge=await (await fetch(origin+'/auth/challenge')).json();
     const solution=await solveChallenge({challenge,deriveKey});
@@ -320,6 +325,7 @@ try {
   assert.equal(blocked.status,403);
   const logout=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:origin},redirect:'manual'});
   assert.equal(logout.status,303);assert.equal(logout.headers.get('location'),'/');
+  // Checks that signing out really removes the login cookie.
   function assertSessionCleared(response){
     const authCookies=response.headers.getSetCookie().filter(value=>/^sb-127-auth-token(?:\.\d+)?=/.test(value));
     assert(authCookies.length>0,'sign-out must clear the session cookie');

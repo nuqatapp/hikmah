@@ -1,7 +1,9 @@
 'use client';
+// The simple page shown for "Page not found" and "Something went wrong".
 import Link from 'next/link';
 import {useUiLocale} from './use-locale';
 
+// With a retry action it is the error page, without one it is "not found".
 export function StatusPage({retry}:{retry?:()=>void}){
   const {locale}=useUiLocale();
   const t=(en:string,ar:string)=>locale==='ar'?ar:en;

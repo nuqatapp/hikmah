@@ -1,4 +1,5 @@
 'use client';
+// The round photo button at the top of the page and its menu.
 import Link from 'next/link';
 import {DropdownMenu} from 'radix-ui';
 import {LogOut,Settings,User} from 'lucide-react';
@@ -6,6 +7,7 @@ import {avatar,type Profile,type Props} from './shared';
 
 // Header menu for signed-in players: My journey, Settings, Sign out.
 export function AccountMenu({t,profile,arabic}:{t:Props['t'];profile:Profile;arabic:boolean}) {
+  // Signs out, then opens the home page fresh even if the request failed.
   async function signOut() {
     try {await fetch('/auth/signout',{method:'POST'})} finally {window.location.assign('/')}
   }

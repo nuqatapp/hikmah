@@ -1,3 +1,4 @@
+// The main game test: plays all 80 starter puzzles and full games against a small local database.
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync,mkdtempSync,rmSync} from 'node:fs';
