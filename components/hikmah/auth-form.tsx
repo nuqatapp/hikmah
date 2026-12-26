@@ -26,7 +26,8 @@ function authMessage(code:string,fallback:string,t:(en:string,ar:string)=>string
  if(code==='name_taken')return t('That nickname is already taken. Choose another.','هذا الاسم المستعار مستخدم بالفعل. اختر اسمًا آخر.');
  if(code==='signup_fields')return t('Enter a nickname, email and password.','أدخل اسمًا مستعارًا وبريدًا إلكترونيًا وكلمة مرور.');
  if(code==='weak_password'||code==='too_short'||code==='too_long')return t(...PASSWORD_RULE_TEXT);
- if(code==='invalid_credentials')return t('Sign-in failed. Check your email and password.','تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور.');
+ if(code==='invalid_credentials')return t('We couldn’t sign you in. Check your email and password. New here? Create an account.','تعذر تسجيل دخولك. تحقق من البريد وكلمة المرور. جديد هنا؟ أنشئ حسابًا.');
+ if(code==='account_exists')return t('You already have an account with this email. Sign in instead.','لديك حساب بهذا البريد بالفعل. سجّل الدخول بدلًا من ذلك.');
  if(code==='signin_rate')return t('Too many sign-in attempts. Wait about a minute, then try again.','محاولات دخول كثيرة. انتظر دقيقة تقريبًا ثم حاول مرة أخرى.');
  if(code==='network')return t('Could not connect to sign-in. Check your connection and try again.','تعذر الاتصال بخدمة الدخول. تحقق من اتصالك وحاول مرة أخرى.');
  return fallback;
@@ -39,6 +40,8 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   const [mode, setMode] = useState<Mode>(reset ? 'reset' : initialMode);
   const [busy, setBusy] = useState(false);
   const [signupEmail,setSignupEmail]=useState('');
+  // The typed email moves with the player between Sign in, Sign up and Forgot password.
+  const [email,setEmail]=useState('');
   const [captchaAttempt,setCaptchaAttempt]=useState(0);
   const [resendUntil,setResendUntil]=useState(0);
   const [resendStatus,setResendStatus]=useState<'sent'|'failed'|null>(null);
@@ -67,7 +70,7 @@ export function AuthForm({configured, google, next, reset = false, callbackError
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(''); setMessageCode(''); setFailed(false);
     const form = new FormData(event.currentTarget);
-    const email = String(form.get('email') || '').trim();
+    const email = String(form.get('email') || '').trim(); setEmail(email);
     const password = String(form.get('password') || '');
     try {
       // Check a new password before it leaves the browser, with the same rule Supabase enforces.
@@ -163,11 +166,16 @@ export function AuthForm({configured, google, next, reset = false, callbackError
         <p className="muted">{t('We use this information to operate your account. ','نستخدم هذه المعلومات لتشغيل حسابك. ')}<Link href="/privacy" target="_blank">{t('Privacy details','تفاصيل الخصوصية')}</Link></p>
         {mode === 'signup' && <p>{t('All ages can play. If the player cannot legally consent, their legal guardian must create and manage the account using the guardian’s email. Choose a nickname, not a child’s real name.','يمكن لجميع الأعمار اللعب. إذا لم يملك اللاعب أهلية الموافقة، فعلى وليه النظامي إنشاء الحساب وإدارته ببريد الولي. اختر اسمًا مستعارًا وليس اسم الطفل الحقيقي.')}</p>}
         {mode === 'signup' && <label className="field">{t('Nickname', 'الاسم المستعار')}<input name="name" autoComplete="nickname" required minLength={2} maxLength={40}/></label>}
-        {mode !== 'reset' && <label className="field">{t('Email', 'البريد الإلكتروني')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254}/></label>}
+        {mode !== 'reset' && <label className="field">{t('Email', 'البريد الإلكتروني')}<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>}
         {mode !== 'forgot' && <label className="field">{t('Password', 'كلمة المرور')}<input name="password" type="password" dir="ltr" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required minLength={mode === 'signin' ? 1 : PASSWORD_MIN} maxLength={PASSWORD_MAX}/>{mode !== 'signin' && <span className="muted">{t(...PASSWORD_RULE_TEXT)}</span>}</label>}
         {mode === 'reset' && <label className="field">{t('Confirm password', 'تأكيد كلمة المرور')}<input name="confirm" type="password" autoComplete="new-password" dir="ltr" required minLength={PASSWORD_MIN} maxLength={PASSWORD_MAX}/></label>}
         {mode==='signup'&&<><AccountConsentFields t={t}/><SignupCaptcha key={captchaAttempt} arabic={arabic}/></>}
-        {message && <p role={failed ? 'alert' : 'status'} className={'notice' + (failed ? ' error' : '')}>{authMessage(messageCode,message,t)}</p>}
+        {message && <div role={failed ? 'alert' : 'status'} className={'notice' + (failed ? ' error' : '')}>
+          <p>{authMessage(messageCode,message,t)}</p>
+          {/* The next step sits inside the message, so the player never has to look for it. */}
+          {messageCode==='account_exists'&&<div className="notice-actions"><button type="button" className="btn" onClick={()=>change('signin')}>{t('Sign in','تسجيل الدخول')}</button><button type="button" className="btn outline" onClick={()=>change('forgot')}>{t('Forgot password?','نسيت كلمة المرور؟')}</button></div>}
+          {messageCode==='invalid_credentials'&&<div className="notice-actions"><button type="button" className="btn" onClick={()=>change('signup')}>{t('Create account','إنشاء حساب')}</button><button type="button" className="btn outline" onClick={()=>change('forgot')}>{t('Forgot password?','نسيت كلمة المرور؟')}</button></div>}
+        </div>}
         <button className="btn" disabled={busy} onClick={clearValidity}>{busy ? t('Please wait...', 'يرجى الانتظار...') : mode === 'signup' ? t('Create account', 'إنشاء حساب') : mode === 'forgot' ? t('Send reset link', 'إرسال رابط الاستعادة') : mode === 'reset' ? t('Save password', 'حفظ كلمة المرور') : t('Sign in', 'تسجيل الدخول')}</button>
       </form>
       {mode === 'signin' && <><button type="button" className="back-link" disabled={busy} onClick={() => change('forgot')}>{t('Forgot password?', 'نسيت كلمة المرور؟')}</button><button type="button" className="back-link" disabled={busy} onClick={() => change('signup')}>{t('New to Hikmah? Create an account', 'جديد في حكمة؟ أنشئ حسابًا')}</button></>}

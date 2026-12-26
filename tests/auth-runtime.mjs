@@ -230,7 +230,8 @@ try {
   assert.match(marker,/Secure/i);
   const pendingCookie=marker.split(';')[0];
   const duplicate=await signup({...signupBody,altcha:await proof(),email:'existing@example.invalid'});
-  assert.deepEqual(await duplicate.json(),{signedIn:false});
+  assert.equal(duplicate.status,409,'an email that already has an account is told so, after the robot check');
+  assert.equal((await duplicate.json()).code,'account_exists');
   assert.equal(attestations.length,1,'an obfuscated duplicate must not record consent');
   assert(!duplicate.headers.getSetCookie().some(value=>value.startsWith('__Host-hikmah_signup=')));
   const landing=origin+'/auth/confirm?type=email&token_hash='+automaticHash;
@@ -296,7 +297,7 @@ try {
   const erasedLogout=await fetch(origin+'/auth/signout',{method:'POST',headers:{...headers,Origin:origin},redirect:'manual'});
   assert.equal(erasedLogout.status,303);assertSessionCleared(erasedLogout);
   assert(healthEvents.includes('confirm_failed'),'handled confirmation failures are counted');assert(!healthEvents.includes('callback_failed'),'a callback without a code is not a sign-in failure');
-  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, verified signup consent, browser-bound confirmation, email change in any browser, duplicate signup, redirect isolation, logout and CSRF protection.');
+  console.log('Passed: verified account, metadata isolation, revoked session rejection, password reset guard, PKCE callback, verified signup consent, browser-bound confirmation, email change in any browser, duplicate signup told to sign in, redirect isolation, logout and CSRF protection.');
 } finally {
   if(child.exitCode===null){const exited=once(child,'exit');child.kill('SIGTERM');await exited;}
   mock.closeAllConnections();await new Promise(r=>mock.close(r));
