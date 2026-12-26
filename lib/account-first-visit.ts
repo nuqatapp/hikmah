@@ -4,7 +4,7 @@
 // A new provider account starts with a neutral public name such as "Player 2".
 export const neutralName=/^Player( \d+)?$/;
 
-type Api=(action:string,body?:Record<string,unknown>)=>Promise<any>;
+type Api=(action:string,body?:Record<string,unknown>)=>Promise<unknown>;
 
 // Saves the first-visit choices in the order the game server needs:
 // 1. the terms and guardian choices (the server refuses a profile change before them),
@@ -15,7 +15,7 @@ type Api=(action:string,body?:Record<string,unknown>)=>Promise<any>;
 export async function saveFirstVisit(api:Api,{consent,nickname,locale,consentDone}:{consent?:Record<string,unknown>;nickname?:string|null;locale:string;consentDone:boolean}){
  if(!consentDone)await api('consent',consent);
  if(typeof nickname==='string'){
-  const saved=await api('profile',{name:nickname.trim(),locale});
+  const saved=await api('profile',{name:nickname.trim(),locale}) as {profile?:unknown}|null;
   return saved?.profile??null;
  }
  return null;
