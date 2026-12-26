@@ -10,7 +10,9 @@ export async function siteIdentity(): Promise<Actor> {
   let id = jar.get('hikmah_guest')?.value;
   if (!id || !/^g_[a-f0-9-]{36}$/.test(id)) {
     id = 'g_' + crypto.randomUUID();
-    jar.set('hikmah_guest', id, {httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 86400 * 30});
+    // No maxAge: a guest's session ends when the browser closes, so guests keep nothing
+    // (Areej, 26 Dec 2026). Keeping games, points and progress is what an account is for.
+    jar.set('hikmah_guest', id, {httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/'});
   }
   return {id, name: 'Guest', signed: false};
 }

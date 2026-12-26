@@ -48,9 +48,16 @@ export async function POST(request:Request) {
     options:{data:{full_name:name.trim(),hikmah_signup_ticket:ticket},emailRedirectTo:callback.toString()},
   });
   if(error){await noteAuthFailure('signup_rejected',origin!);return reply({code:error.code,error:error.message},error.status||400)}
-  // Supabase may return an obfuscated user on a duplicate signup. Only a real
-  // new email identity can create an attestation or mark this browser.
+  // Supabase returns an obfuscated user with no identities when the email already
+  // belongs to a confirmed account (email or Google). Tell the player so they can
+  // sign in instead. This answer comes only after the robot check and the signup
+  // guard's limits above, so it cannot be used for fast bulk lookups. An account
+  // that exists but was never confirmed gets a fresh confirmation email from
+  // Supabase and the normal "check your email" answer below.
   const user=data.user;
+  if(user&&!data.session&&Array.isArray(user.identities)&&user.identities.length===0)
+    return reply({code:'account_exists',error:'You already have an account with this email. Sign in instead.'},409);
+  // Only a real new email identity can create an attestation or mark this browser.
   if(user?.identities?.length&&(!user.email_confirmed_at||data.session)) {
     const stored=await proxyBackend(new Request(origin+'/auth/signup',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authUserId:user.id,consent}),
@@ -61,6 +68,5 @@ export async function POST(request:Request) {
       jar.set(signupBrowserCookie,JSON.stringify({userId:user.id,next:destination.length<=1500?destination:'/'}),{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:86400});
     }
   }
-  // The same response for duplicates avoids revealing registered addresses.
   return reply({signedIn:!!data.session});
 }

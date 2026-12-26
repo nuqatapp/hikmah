@@ -43,6 +43,10 @@ try {
     assert.equal(response.status, 200, path);
     assert((await response.text()).includes('Hikmah'), path);
   }
+  // Signed-out visitors get no provider name suggestion.
+  const suggestion=await fetch(origin+'/api/account/suggested-name');
+  assert.equal(suggestion.status,200,'suggested-name');
+  assert.deepEqual(await suggestion.json(),{name:null},'no suggestion when signed out');
   // The fees and refunds page was removed; old links must land on the Terms page.
   const oldRefunds=await fetch(origin+'/refunds',{redirect:'manual'});
   assert.equal(oldRefunds.status,308,'/refunds redirect');
@@ -96,6 +100,7 @@ try {
   const firstPage = await fetch(origin + '/');
   const pageCookie = firstPage.headers.getSetCookie().find(value => value.startsWith('hikmah_guest='));
   assert(pageCookie && pageCookie.includes('HttpOnly') && pageCookie.includes('Secure'), 'the first page carries the guest cookie');
+  assert(!/Max-Age|Expires/i.test(pageCookie), 'the guest cookie ends when the browser closes (guests keep nothing)');
   const visitor = pageCookie.split(';')[0];
   // Calls racing straight after that first page all act as the same guest and none replaces the cookie.
   const racing = await Promise.all(Array.from({length: 6}, () => fetch(origin + '/api/game?action=dashboard', {headers: {Cookie: visitor}})));
