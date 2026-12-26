@@ -21,12 +21,10 @@ import {neutralName,needsNicknameOnly} from '@/lib/account-first-visit';
 import {AccountMenu} from '@/components/hikmah/account-menu';
 import { ArrowRight,Coins,Moon,Settings,Sun,User } from 'lucide-react';
 import { useCallback,useEffect,useRef,useState } from 'react';
-<<<<<<< HEAD
 import {cleanHomeAddress} from '@/lib/auth-leftovers';
-=======
 // Loads the player's dashboard once and hands it to the open screen. A signed-in player who has not accepted
-// the current terms sees AccountOnboarding first, on every screen except Settings.
->>>>>>> origin/main
+// the current terms sees AccountOnboarding first, on every screen except Settings. A Google player whose
+// nickname was never saved is asked for it again (see lib/account-first-visit.ts).
 export default function Hikmah({view='home',signedInitially=false,invite}:{view?:View;signedInitially?:boolean;invite?:string}){
  const {locale,setLocale,dark,setDark}=useUiLocale();
  const [puzzleLanguage,setPuzzleLanguage]=useState<PuzzleLanguage>('auto'),[data,setData]=useState<any>(null),[error,setError]=useState('');
