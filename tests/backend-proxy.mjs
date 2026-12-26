@@ -1,3 +1,4 @@
+// Checks lib/backend-proxy.ts: only our own pages get through, the key is added, and failures stay polite.
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {mkdtempSync,rmSync} from 'node:fs';

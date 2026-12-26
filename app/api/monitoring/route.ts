@@ -1,8 +1,10 @@
+// POST /api/monitoring: passes browser error reports on to Sentry.
 import {monitoringDsn} from '@/lib/monitoring/options';
 import {parseDsn} from '@/lib/monitoring/reporter.mjs';
 export const dynamic='force-dynamic';
 
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+// An empty answer with only a status code. The browser needs nothing else.
 const reply=(status:number)=>new Response(null,{status,headers});
 const allowedItems=['event','client_report'];
 

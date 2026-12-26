@@ -1,5 +1,7 @@
+// Chooses the first language a visitor sees.
 import type {Locale} from './game/rules';
 
+// A saved choice wins. Otherwise Arabic or English, whichever the browser prefers more; English when neither.
 export function preferredLocale(value: string | undefined, languages: string | null): Locale {
   if (value === 'ar' || value === 'en') return value;
   const candidates = (languages || '').split(',').map(entry => {

@@ -7,6 +7,7 @@ type Translate=(en:string,ar:string)=>string;
 // Where the hosted Supabase email-change link returns: the PKCE callback, marked through `next`.
 export const emailChangeReturn='/settings?email=check';
 
+// The state from the address, or null when it is not one we know.
 export function emailChangeState(value:unknown):EmailChangeState|null {
   return value==='changed'||value==='pending'||value==='opened'||value==='expired'?value:null;
 }
@@ -16,6 +17,7 @@ export function emailChangeDestination(state:EmailChangeState,signedIn:boolean) 
   return signedIn?'/settings?email='+state+'#account':'/login?'+new URLSearchParams({next:'/settings#account',email:state});
 }
 
+// The words for each state, in the current language.
 export function emailChangeText(state:EmailChangeState,t:Translate,signedIn:boolean) {
   if(state==='changed')return signedIn?t('Your email has been changed.','تم تغيير بريدك الإلكتروني.'):t('Your email has been changed. Sign in with your new email.','تم تغيير بريدك الإلكتروني. سجّل الدخول ببريدك الجديد.');
   if(state==='pending')return t('First confirmation done. Open the link sent to your other email address to finish the change.','تم التأكيد الأول. افتح الرابط المرسل إلى عنوان بريدك الآخر لإكمال التغيير.');

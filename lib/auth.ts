@@ -1,3 +1,4 @@
+// Who is signed in? Every server page and route asks here, so the answer is the same everywhere.
 import 'server-only';
 import {cache} from 'react';
 import {serverAuth} from './supabase/server';

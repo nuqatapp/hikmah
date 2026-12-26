@@ -1,3 +1,4 @@
+// Page /auth/confirm: opened from the links in Hikmah's emails (confirm sign-up, reset password, change email).
 import type {Metadata} from 'next';
 import {EmailConfirmation} from '@/components/hikmah/email-confirmation';
 import {cookies,headers} from 'next/headers';
@@ -9,6 +10,7 @@ export const dynamic = 'force-dynamic';
 // entire path/query (including the token) without turning that Origin into null.
 export const metadata: Metadata = {title:'Confirm email | Hikmah',referrer:'strict-origin',robots:{index:false,follow:false}};
 
+// Shows a confirm button, or confirms by itself when that is safe. The form posts to ./verify/route.ts.
 export default async function ConfirmEmail({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const params=await searchParams;
   const token=validEmailTokenHash(params.token_hash)?params.token_hash:'';

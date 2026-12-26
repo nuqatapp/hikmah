@@ -1,4 +1,5 @@
 'use client';
+// Shown when a page crashes while it is open: "Something went wrong" with a Try again button.
 import * as Sentry from '@sentry/nextjs';
 import {useEffect} from 'react';
 import {StatusPage} from '@/components/hikmah/status-page';

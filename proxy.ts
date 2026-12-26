@@ -1,7 +1,10 @@
+// Runs before every page. It refreshes the login, gives a new visitor a guest id, passes on the language choice,
+// and sets the safety headers.
 import {contentSecurityPolicy} from '@/lib/content-security';
 import {createServerClient} from '@supabase/ssr';
 import {NextResponse, type NextRequest} from 'next/server';
 import {authConfig} from '@/lib/supabase/config';
+// The order matters: the guest id and the refreshed login must be on the request before the page reads them.
 export async function proxy(request: NextRequest) {
   const forwarded=new Headers(request.headers);
   const nonce=crypto.randomUUID().replaceAll('-','');

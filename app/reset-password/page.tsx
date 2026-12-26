@@ -1,3 +1,4 @@
+// Page /reset-password: choose a new password after opening the link in the reset email.
 import {redirect} from 'next/navigation';
 import {cookies} from 'next/headers';
 import {getCurrentUser} from '@/lib/auth';

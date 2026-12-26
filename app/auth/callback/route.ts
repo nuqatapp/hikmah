@@ -1,9 +1,11 @@
+// GET /auth/callback: where Google sign-in and older email links return to with a one-time code.
 import {serverAuth} from '@/lib/supabase/server';
 import {safeNext} from '@/lib/supabase/config';
 import {cookies} from 'next/headers';
 import {recoveryCookie,recoveryCookieOptions,recoveryWindowSeconds} from '@/lib/supabase/email-token';
 import {noteAuthFailure} from '@/lib/monitoring/health';
 import {emailChangeDestination,emailChangeReturn} from '@/lib/supabase/email-change';
+// Swaps the code for a signed-in session, then sends the player to the page they came from.
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');

@@ -1,4 +1,5 @@
 'use client';
+// The last safety net: shown only when the whole site frame (app/layout.tsx) crashes.
 import * as Sentry from '@sentry/nextjs';
 import {useEffect} from 'react';
 

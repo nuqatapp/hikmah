@@ -1,4 +1,5 @@
 'use client';
+// The "How to play" window. If a rule changes in lib/game/service.ts, change these words too.
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger} from '@/components/ui/dialog';
 import {CircleHelp} from 'lucide-react';
 import type {Props} from './shared';

@@ -1,3 +1,6 @@
+// The backend's connection to the database and to the photo storage.
+// Game code writes plain SQL with ? marks; db/postgres-query.ts turns it into Postgres SQL. The tests run the same
+// SQL on a small local database, which is why this thin layer exists.
 import postgres from 'postgres';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {env} from 'node:process';
@@ -13,12 +16,15 @@ const numeric = {to: 0, from: [20, 1700], serialize: (x: number) => String(x), p
 
 // Runs in Supabase, never in the Sites Worker or browser.
 let connection: ReturnType<typeof postgres> | undefined;
+// Opens the database, or reuses the open one.
 export function createConnection() {
   if (!env.SUPABASE_DB_URL) throw new Error('Database connection is not configured.');
   // Reuse a bounded pool in a warm function instead of reconnecting for every poll.
   return connection ??= postgres(env.SUPABASE_DB_URL, {prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10, max_lifetime: 300, types: {numeric}});
 }
 
+// Runs a piece of work as one transaction: all of it is saved, or none of it. If two players act at the same
+// moment and clash, the work is run again, up to three more times.
 export async function withDatabase<T>(sql: ReturnType<typeof createConnection>, work: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const pending = {commit: [] as (() => Promise<void>)[], rollback: [] as (() => Promise<void>)[]};
@@ -45,6 +51,7 @@ export async function withDatabase<T>(sql: ReturnType<typeof createConnection>, 
   }
 }
 
+// One SQL command waiting to run. It refuses to run outside withDatabase.
 class Statement {
   constructor(private query: string, private args: any[] = []) {}
   bind(...args: any[]) { return new Statement(this.query, args); }
@@ -57,6 +64,7 @@ class Statement {
   async first<T = any>() { return (await this.all<T>()).results[0] || null; }
   async run() { return this.all(); }
 }
+// What the game code uses to run SQL.
 export function database() {
   return {
     prepare: (query: string) => new Statement(query),

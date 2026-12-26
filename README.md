@@ -1,88 +1,159 @@
 # Hikmah | حكمة
 
-A complete bilingual wisdom-game platform with a fresh database. The source is independent of the uploaded Replit project. It retains the supplied logo, palette and puzzle content without copying credentials or Git history.
+Hikmah is a website with three word and wisdom games, in Arabic and English. Players can play alone or with friends.
 
-## Play
+**Live site:** https://hikmahgame.com
 
-- Missing Letters, Multiple Choice and Cryptogram in English and Arabic.
-- Solo: ten puzzles, untimed, guest or signed-in play.
-- Multiplayer: two to eight signed-in players, five identical puzzle rounds, first correct solution wins each round. The highest round-win total wins; equal totals draw.
-- Multiplayer limits: 45 seconds for MCQ, 90 seconds for Missing Letters, 180 seconds for Cryptogram. A wrong MCQ answer locks that player out of the round. Word games allow corrections. An unsolved round has no winner.
-- Six-second results interval between multiplayer rounds. Server timestamps govern deadlines. Returning members recover the current round. An active member replaces an absent host after 45 seconds.
-- HR: 20 starting credit, 5 per solo skip, 2 per correct answer plus a speed bonus of 5 at up to 5 seconds, 3 at up to 10 seconds, 2 at up to 20 seconds, or 1 thereafter. Credits use a server-owned ledger with unique round references.
-- Profiles, avatar uploads, history, weekly/all-time leaderboards, reports, editable puzzle content, archive/restore, account suspension, data deletion, and light/dark themes.
+New here? Read this page first, then the floor plan in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Together they take about ten minutes.
 
-## Project structure
+## How it fits together
 
-- `app/`: routes, shared application shell and authenticated API boundaries.
-- `components/hikmah/`: focused home, lobby, game, profile, settings, leaderboard and administration interfaces.
-- `lib/game/rules.ts`: pure validation, normalization, shuffle and public puzzle projections.
-- `lib/game/service.ts`: database-backed game lifecycle, room membership and wallet updates.
-- `lib/game/seed.json`: 80 initial puzzles, 40 MCQ, 20 missing-word and 20 cryptogram.
-- `backend/`: portable game API hosted as a Supabase Edge Function.
-- `db/raw.ts`: Postgres transaction adapter and Supabase Storage access.
-- `supabase/migrations/`: applied Postgres schema migrations.
-- `drizzle/`: immutable historical D1 migrations, retained for source history and regression tests.
-- `public/`: brand kit 1.0 logo files (`brand/`), icons and the link preview image. See `docs/BRAND.md`.
-- `tests/game-service.mjs`: real service tests against SQLite through a D1-compatible adapter.
+```mermaid
+flowchart LR
+  P[Player's phone or computer] --> W[Website<br/>Next.js on Netlify]
+  P -->|sign in| A[Supabase login]
+  W --> B[Game backend<br/>Supabase Edge Function]
+  B --> D[(Database<br/>puzzles, games, HR)]
+  B --> S[(Photo storage)]
+```
 
-## Standard Next.js runtime and Netlify
+1. **The website** shows the pages. It holds a private key and passes each move to the backend.
+2. **The game backend** holds the rules. It deals puzzles, checks answers and pays HR points.
+3. **The database** remembers everything. Only the backend can open it.
 
-The interface and its server API now use standard Next.js App Router on Node.js. The default commands are `pnpm dev`, `pnpm build`, and `pnpm start`. Cloudflare Workers, Vinext, Wrangler and their build wrappers are no longer required. `netlify.toml` builds with `pnpm run build` and publishes `.next`. The Netlify configuration explicitly enables its Next.js adapter for source upload deployments, including server route handlers. This is a server-rendered application, not a static export or drag-and-drop HTML deployment.
+The correct answer never reaches a player's screen before the round ends.
 
-The converted frontend is live at https://hikmah-wisdom-games.netlify.app. On 2026-09-19, all eight pages and live guest gameplay passed verification: 80 puzzles loaded, a solo answer was saved, and guest multiplayer and forged identity were rejected. The backend credential remains marked as a secret. Email delivery, Google provider configuration and owner-account linking remain pending. The existing ChatGPT Site remains on its previous deployment; the historical `.openai/hosting.json` is not used by the standard Next.js build.
+## The games
 
-All game data stays in Supabase project `vilgghdzyqdsvbaazphh`, in the private `hikmah` schema. Avatars stay in the private `hikmah-avatars` bucket. The `hikmah-api` Edge Function runs the game rules beside Postgres. This build conversion changes no game rules or database data.
+| Game | What the player does | Seconds per round with friends | Leaderboard points |
+| --- | --- | --- | --- |
+| Missing Letters (`letters`) | Finds the missing word in a proverb | 90 | 15 |
+| Multiple Choice (`mcq`) | Picks the right answer | 45 | 10 |
+| Cryptogram (`cryptogram`) | Works out which number is which letter | 180 | 20 |
 
-### Authentication and hosting
+The word in brackets is the name used in the code and the database.
 
-Email/password signup, email confirmation, sign-in, password recovery, Google OAuth with PKCE, session refresh, and logout are implemented. The server validates accounts with Supabase Auth before forwarding identity. Google account selection is independent of ChatGPT. Its button stays disabled until Supabase enables the provider.
-
-New accounts use stable Supabase UUID mappings. Existing profiles and HR history are preserved. A legacy profile can be explicitly linked through `profiles.auth_user_id` after ownership verification; accounts are never merged by name. The existing administrator remains assigned. New signups cannot become administrators automatically.
-
-Netlify project: `hikmah-wisdom-games`, ID `bfba38b2-602d-4890-8048-d6c6a0e4f7ea`. The application source is published to the public GitHub repository `nuqatapp/hikmah` with the owner's approval. Automatic Git-based deployment is not connected yet. The existing Nuqat website is separate. See `DEPLOYMENT.md` for remaining setup.
-
-### Netlify configuration
-
-Build command: `pnpm run build`. Publish directory: `.next`. Node.js: 22. Use the pinned pnpm version in `package.json`.
-
-| Variable | Scope | Purpose |
+| Rule | Playing alone | Playing with friends |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | All, public value | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | All, public value | Public Auth client key |
-| `HIKMAH_BACKEND_URL` | All, non-secret URL | Game API endpoint |
-| `HIKMAH_BACKEND_TOKEN` | Builds, Functions, Runtime; production only; marked secret | Private server credential |
+| Account needed | No. Guests can play, but nothing is saved for them | Yes |
+| Players | 1 | 2 to 5 |
+| Puzzles | 10, no clock | 9 rounds, the same puzzle for everyone |
+| Tries | 3 in word games, 1 in Multiple Choice | The same |
+| Who wins | | The first right answer wins the round. Most rounds wins the match. Equal scores are a draw |
+| Going away | Come back any time. For a guest, a refresh ends the game | More than 2 minutes away and you are out |
 
-The backend URL is `https://vilgghdzyqdsvbaazphh.supabase.co/functions/v1/hikmah-api`. Never commit the token. Netlify uses a separate credential from Sites. Database transactions remain serializable.
+Every game starts easy and gets harder.
 
-The table records the working Free-plan setup selected by the owner. The private credential uses Contains secret values and excludes Post processing. Netlify's deployment scan found no secret matches in 145 files. Unmarked variables are not an acceptable workaround. Functions-only scope restriction is available on supported paid plans, but no upgrade is needed for this working masked configuration. See `DEPLOYMENT.md` for verified behavior and remaining provider setup.
+**HR points** are the game's own points. They are not money. A new account gets 20. A right answer earns 3 to 7, more for a fast one, and only the first time a player solves that puzzle. Skipping a puzzle in a solo game costs 5. A guest sees their points on the screen, but only an account keeps them.
 
-Configure Supabase Auth Site URL for the production origin and allow `/auth/callback`, including its password recovery query string. Keep email confirmation enabled. Passwords must have at least 8 characters with one English letter and one number; this rule is in `lib/password-rules.ts` and must match Supabase's Email provider settings (Minimum password length 8, "Letters and digits"). Configure custom SMTP before accepting public email signups; Supabase's default mail service restricts recipients. Google requires its OAuth Client ID and Client Secret in Supabase. Google's callback remains `https://vilgghdzyqdsvbaazphh.supabase.co/auth/v1/callback` when frontend hosting changes.
+## Where things are
 
-For a custom domain, add it to Hikmah's Netlify project, set DNS, then update Supabase's Site URL and allowed redirects. No database copy is required. Never expose private tables to the Data API to make login work.
+| Folder | What is inside |
+| --- | --- |
+| `app/` | The pages and web addresses. Most are a few lines that open a screen |
+| `components/hikmah/` | The screens: home, play, lobby, settings, admin |
+| `components/ui/` | Ready-made buttons, windows and menus from shadcn. Best left as they are |
+| `lib/` | Shared code: sign-in, legal texts, languages, error reports |
+| `lib/game/` | **The game rules.** `rules.ts` has the puzzles, times and points. `service.ts` has rooms, rounds and HR |
+| `backend/` | The front door of the game backend |
+| `db/` | How the backend talks to the database |
+| `supabase/migrations/` | Every change to the real database, in order |
+| `supabase/content/` | Puzzle imports |
+| `supabase/templates/` | The emails players receive |
+| `netlify/functions/` | The daily clean-up |
+| `tests/` | Automatic checks |
+| `public/` | Logo, icons and fonts |
+| `docs/` | The guides |
 
-### Local commands
+Three things not to edit by hand:
 
-- `pnpm install --frozen-lockfile`
-- Copy `.env.example` to `.env.local` and securely provide the backend token.
-- `pnpm dev`: Next.js development server.
-- `pnpm build`: standard Next.js production build.
-- `pnpm start`: run that production build.
-- `pnpm typecheck`: TypeScript verification.
-- `pnpm test:game`: 80 puzzles and 90 game rounds against the local SQLite regression adapter.
-- `node tests/auth-runtime.mjs`: verified/revoked sessions, metadata isolation, PKCE callbacks, redirect validation, logout and CSRF with a local Auth mock. Run after a build without public Auth variables to allow test overrides.
-- `node tests/next-runtime.mjs`: production HTTP smoke checks with a local mock backend, including forged identity rejection. Run after the build.
-- `node tests/monitoring-scrub.mjs`: error-report scrubbing, the EU-only DSN guard and the envelope reporter.
-- `pnpm build:backend`: independently bundle the Supabase function. Do not redeploy it merely to change frontend hosting.
+- `supabase/functions/hikmah-api/index.js` is **built** from `backend/`, `lib/game/` and `db/`. Change those, then run `pnpm run build:backend`.
+- `drizzle/` is an old database history that only the local tests use.
+- `vendor/` is copied from another project.
 
-Historical D1 migrations remain immutable and are used only by the local game regression tests. New database changes belong in `supabase/migrations/`.
+## I want to change something
 
-### Verification limits
+| To change | Go to |
+| --- | --- |
+| One puzzle, or its difficulty | `/admin` on the live site. No code needed |
+| Many puzzles at once | A new file in `supabase/content/`. See its README |
+| Round times | `ROUND_SECONDS` in `lib/game/rules.ts`, and the words in `how-to-play.tsx` |
+| Leaderboard points | `POINTS` in `lib/game/rules.ts`, the leaderboard query in `backend/game-route.ts`, and the words in `leaderboard.tsx` |
+| HR for a right answer | `reward` in `lib/game/rules.ts` |
+| Welcome HR or the price of a skip | `ensureProfile` and `submit` in `lib/game/service.ts`, and the words in `home.tsx` and `lib/game/errors.ts` |
+| Players per match, or minutes away | `MAX_PLAYERS` and `AWAY_MS` in `lib/game/service.ts`, and the words in `how-to-play.tsx` and `lobby.tsx` |
+| Rounds per match | `MATCH_ROUNDS` in `lib/game/service.ts`. The database also checks this number, so add a migration first |
+| Badges for match wins | `badgeName` in `components/hikmah/shared.tsx` |
+| Words on a screen | The screen's file in `components/hikmah/`. Look for `t('English','Arabic')` |
+| Error messages | `lib/game/errors.ts` |
+| Privacy, terms and other legal pages | `lib/legal-content.ts`, and the date in `lib/site-info.ts` |
+| Colours and layout | `app/playful.css`. Read [docs/BRAND.md](docs/BRAND.md) first |
+| The password rule | `lib/password-rules.ts` **and** the same setting in Supabase |
+| The daily clean-up | `backend/privacy-jobs.ts` |
+| The database | A new file in `supabase/migrations/`. Never edit an old one |
+| Add a new game | Follow the list in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#adding-a-new-game) |
 
-The original Supabase backend was checked with temporary accounts for saved answers and balances, duplicate reward prevention, a simultaneous multiplayer winner, history/leaderboard queries, and avatar upload/download/account deletion. The full live test matrix did not complete because some remote test requests exceeded MCQ round deadlines. The 90-round local game regression suite passed. Real email delivery and Google OAuth require provider configuration and end-to-end verification.
+File names without a folder are in `components/hikmah/`.
 
-## Database inspection
+## Run it on a computer
 
-Select the `hikmah` schema in Supabase's Table Editor. Tables cover profiles, content, rooms, members, rounds, attempts, wallet, reports, site settings and private backend credentials. The initial database contains 80 bilingual puzzles and no imported user data. Inspect avatars through Storage, not SQL writes to `storage.objects`.
+You need Node.js 22.13 or newer, and pnpm.
 
-`tests/supabase-backend.py` is an explicit live integration check. Supply the two backend environment variables only in the local process. It creates accounts prefixed `integration-20260916-`; never treat those as real players. After testing, remove only those accounts' rooms, reports, wallet entries, attempts and profiles, and clear `site_settings.admin_user` only if it points to one of those synthetic IDs. The normal regression test remains local-only.
+```bash
+pnpm install --frozen-lockfile
+node tests/local-preview.mjs
+```
+
+This opens a private copy with pretend players and a temporary database. It prints its address and a pretend sign-in. It never touches real players.
+
+To run the site against the test backend instead, copy `.env.example` to `.env.local`, fill in the empty values (ask the owner for the backend token) and run `pnpm dev`. Careful: the test backend uses the live database, so games and accounts made there are real.
+
+## Before a change goes live
+
+GitHub runs all of these for every pull request. A red cross means it must not be merged.
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm typecheck` and `pnpm lint` | The code is valid and tidy |
+| `pnpm test:game` | All 80 starter puzzles and full games |
+| `pnpm test:blank` | The missing word is hidden everywhere in a proverb |
+| `node tests/privacy-lifecycle.mjs` | Accepting the terms, downloading data, deleting an account |
+| `node tests/room-polling.mjs` | The play screen keeps up with a match |
+| `node tests/game-transport.mjs`, `node tests/backend-proxy.mjs` | The road between screen, website and backend |
+| `node tests/monitoring-scrub.mjs` | Error reports carry nothing personal |
+| `node tests/avatar-privacy.mjs` | Photos are stored without hidden details |
+| `node tests/postgres-admin.mjs` | The built backend on a real test database |
+| `pnpm build`, then `node tests/next-runtime.mjs` and `node tests/auth-runtime.mjs` | The finished website, sign-up and sign-in |
+
+`tests/supabase-backend.py` and `tests/supabase-avatar.py` are different: they talk to the **live** backend. Do not run them without the owner's yes.
+
+## How a change goes live
+
+1. Make a branch and open a pull request. Netlify makes a test copy of the site and links it there.
+2. The owner tries the test copy.
+3. After the owner's yes, merge into `main`. **Merging publishes the website by itself** in a few minutes.
+4. If `backend/`, `lib/game/` or `db/` changed, the backend is a separate step. Follow [Releasing the backend](docs/OPERATIONS.md#releasing-the-backend).
+
+To go back, publish an earlier deploy in Netlify. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Habits to keep
+
+- **No secrets here.** This repository is public. Keys belong in Netlify and Supabase settings.
+- **Both languages, always.** Every text has English and Arabic. Arabic reads right to left.
+- **The backend decides.** Never trust a number, a name or an answer that comes from a browser.
+- **Never show an account id** to other players.
+- **Say what each part does.** Each file starts with a line on what it is for. Each main function has a line on what it does, or why.
+- **Clear saves.** A commit message says what changed for the player and why, so any version can be found again.
+- **Keep this page true.** When a rule changes, change it here in the same pull request.
+
+## The guides
+
+| Guide | Read it when |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | You want the floor plan: screens, database, connections, dependencies |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | You need to know where it runs, which settings it needs, or how to go back |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | You release the backend, check errors, or answer a privacy request |
+| [docs/BRAND.md](docs/BRAND.md) | You touch the logo, colours or fonts |
+| [docs/HISTORY.md](docs/HISTORY.md) | You wonder why something works the way it does |
+| [supabase/content/README.md](supabase/content/README.md) | You add puzzles |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | You add or update a package |

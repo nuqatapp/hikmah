@@ -1,4 +1,5 @@
 'use client';
+// The home page: the welcome with a sample puzzle, the three game cards, and joining with a room code.
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
 import {type Kind,type Locale} from '@/lib/game/rules';
@@ -7,6 +8,7 @@ import {useState,type FormEvent} from 'react';
 import {HowToPlay} from './how-to-play';
 import {api,isActiveGameConflict,kinds,PuzzleLanguagePicker,StartGameError,title,type ActiveGame,type Props} from './shared';
 
+// The small drawing at the top of each game card.
 export function GameArt({kind,locale}:{kind:Kind;locale:Locale}) {
  return <div className={'game-art art-'+kind} aria-hidden="true">
   {kind==='letters'?<><span className="art-quote">{locale==='ar'?'الصبر مفتاح …':'Where there’s a will…'}</span><div className="art-tiles">{(locale==='ar'?['ا','ل','ف','ر','ج']:['A','W','A','Y']).map((c,i)=><span key={i} className={'art-tile'+(i===2?' art-blank':'')}>{i===2?'?':c}</span>)}</div></>:
@@ -15,6 +17,7 @@ export function GameArt({kind,locale}:{kind:Kind;locale:Locale}) {
  </div>;
 }
 
+// A tiny puzzle to try straight away. Its answers are written here, so nothing is saved or sent.
 function SamplePuzzle({locale,t}:Pick<Props,'locale'|'t'>) {
  const [selected,setSelected]=useState<string|null>(null),[round,setRound]=useState(0);
  const samples=locale==='ar'?
@@ -33,9 +36,11 @@ function SamplePuzzle({locale,t}:Pick<Props,'locale'|'t'>) {
  </div>;
 }
 
+// The page. "mode" is the switch between playing alone and playing with friends.
 export function Home({t,locale,questionLocale,puzzleLanguage,changePuzzleLanguage,signed,active,refresh}:Props&{active:ActiveGame[]}) {
  const router=useRouter();
  const [mode,setMode]=useState<'solo'|'multi'>('solo'),[busy,setBusy]=useState(''),[error,setError]=useState(''),[code,setCode]=useState(''),[account,setAccount]=useState('');
+ // Starts a game: makes a room in the backend, then opens it.
  async function start(kind:Kind) {
   if(busy)return;
   setBusy(kind);setError('');

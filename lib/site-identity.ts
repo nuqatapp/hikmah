@@ -1,3 +1,4 @@
+// Tells the game backend who is playing: a signed-in account or a guest.
 import {getCurrentUser} from '@/lib/auth';
 import {cookies} from 'next/headers';
 import type {Actor} from './game/actor';

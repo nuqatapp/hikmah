@@ -1,7 +1,9 @@
+// The sign-in client for the website's server. It reads the login from the visitor's cookies.
 import 'server-only';
 import {createServerClient} from '@supabase/ssr';
 import {cookies} from 'next/headers';
 import {authConfig} from './config';
+// Creates the client, or null when sign-in is not set up.
 export async function serverAuth() {
   const config = authConfig();
   if (!config) return null;

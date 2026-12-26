@@ -1,56 +1,74 @@
-# Hikmah deployment
+# Where Hikmah runs, and how to change or undo a release
 
-Production pointers verified on 2026-11-27 against the Netlify and Supabase project APIs. The verification and credential history below dates to September 2026.
+Checked against Netlify and Supabase on 26 December 2026. Older records are in [docs/HISTORY.md](docs/HISTORY.md).
 
-- Live site: https://hikmahgame.com
-- Netlify project: hikmah-wisdom-games, bfba38b2-602d-4890-8048-d6c6a0e4f7ea.
-- Production deploy: the Netlify production deploy of `main`. Before the monitoring release it was 6b034465e9967ce655e960a2 (22 November, f067045); the merge of pull request 15 replaces it. Read the current id in Netlify.
-- Public source: https://github.com/nuqatapp/hikmah, main. Publication was explicitly approved by the owner.
-- Supabase: vilgghdzyqdsvbaazphh, private hikmah schema. The production game API is the `hikmah-api-integrity` Edge Function. It has been the production endpoint since 22 November 2026 and runs version 3, deployed 27 November 2026, which reports `2026-11-24-monitoring`. The production `HIKMAH_BACKEND_URL` points to it.
-- `hikmah-api-candidate` (version 7, preview validation) runs the same bundle. On 27 November a Deploy Preview request against it returned 200 with `2026-11-24-monitoring`, a guest game was created, and the failure counter recorded a rejected duplicate.
-- Both functions are a five-line entry file that imports `supabase/functions/hikmah-api/index.js` from this public repository at commit 14df003, plus `deno.json`. The file is fetched once at deploy time. The build directory name is the output path, not the name of the production function. See [Releasing the backend](docs/OPERATIONS.md#releasing-the-backend).
-- The earlier `hikmah-api` (version 6, last updated 19 November) remains deployed and is not the production endpoint. Retire it only after the owner confirms no deployment still references it. Deploy Previews fall back to it only if `HIKMAH_PREVIEW_BACKEND_URL` is removed.
+## Where things run
 
-## Working and verified
-
-- Standard Next.js production build with the explicit Netlify Next.js adapter.
-- All eight page routes return HTTP 200.
-- The live game API loads all 80 puzzles and saves a correct guest solo answer.
-- Forged client identity remains unsigned; guests cannot create multiplayer rooms or read account profiles.
-- The temporary test room was removed. The existing real player profile, administrator assignment, puzzles, and HR balances were preserved.
-- Netlify scanned 145 deployed files and reported no secret matches.
-- Earlier local verification passed 90 game rounds, guest runtime checks, and mocked authentication security tests. Real provider sign-in and authenticated multiplayer still need end-to-end verification after provider setup.
-
-## Masked credential configuration
-
-The owner requires the credential to remain marked as a secret and chose the Free-plan option with Builds, Functions, and Runtime scopes. HIKMAH_BACKEND_TOKEN was configured with Contains secret values enabled, a production-only value, and those three scopes. Post processing is excluded. Do not replace this with an unmarked variable, put it in source, or give it a NEXT_PUBLIC_ name.
-
-The active dedicated credential is netlify-production-20260919. Older unused Netlify credentials from September 17 and 18 were revoked. The production game API was verified again after revocation. Existing Sites credentials were not changed.
-
-Netlify Free includes Secrets Controller. Restricting scopes to Functions only is a separate Pro/Enterprise feature; do not require a paid upgrade for masking itself. No plan upgrade was made.
-
-The Netlify connector may report "upserted" even when an underlying create request fails. Use a new deployment and live runtime checks to verify changes. Earlier attempts using all scopes included prohibited Post processing; granular Functions-only or Builds/Functions attempts did not establish a working connection. The approved three-scope masked configuration resolved the live connection.
-
-References: https://docs.netlify.com/build/environment-variables/overview/ and https://docs.netlify.com/build/environment-variables/secrets-controller/
-
-## Error monitoring
-
-Sentry error monitoring is wired into the browser, the Next.js server, the `privacy-maintenance` scheduled function and the game Edge Function. It stays off until a DSN is configured, and only an EU (Germany) DSN is accepted. The backend release `2026-11-24-monitoring` is live in production since 27 November 2026; a frontend release never deploys the backend. Configuration, what is sent and the release steps are in [docs/OPERATIONS.md](docs/OPERATIONS.md#error-monitoring-sentry). The admin Health tab shows a red warning while the live backend release differs from `backend/version.ts`.
-
-| Variable | Where | Scope and secrecy |
+| Part | Where | Name |
 | --- | --- | --- |
-| `NEXT_PUBLIC_SENTRY_DSN` | Netlify | Builds, Functions, Runtime. Not a secret. |
-| `SENTRY_ORG` | Netlify | Builds, Functions, Runtime. Not a secret. |
-| `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Netlify | Builds only. The token is a secret. Optional: readable stack traces. |
-| `SENTRY_ISSUES_TOKEN` | Netlify | Functions, Runtime. Secret, read-only `event:read`. Never `NEXT_PUBLIC_`. |
-| `SENTRY_DSN` | Supabase function secrets | Same DSN, for the Edge Function. Set on 27 November 2026. |
+| Live site | https://hikmahgame.com | Netlify project `hikmah-wisdom-games` (`bfba38b2-602d-4890-8048-d6c6a0e4f7ea`) |
+| Test copies | A link in each pull request | Netlify Deploy Previews of the same project |
+| Database, login, photos | Supabase, Frankfurt | Project `vilgghdzyqdsvbaazphh` |
+| Backend for the live site | Supabase Edge Function | `hikmah-api-integrity`, release `2026-12-05-play-again`, built from commit `03da26b` |
+| Backend for test copies | Supabase Edge Function | `hikmah-api-candidate`, the same release |
+| Old backend | Supabase Edge Function | `hikmah-api`. **Retired** on 26 December 2026: it only answers "retired" |
+| Code | https://github.com/nuqatapp/hikmah | Branch `main` is what is live |
 
-## Remaining setup
+The version of the backend that is live is always shown in `/admin` → Health. The code's own version is in `backend/version.ts`.
 
-1. Supabase Auth URL Configuration: set Site URL to https://hikmahgame.com and allow https://hikmahgame.com/auth/callback**. Keep the redirect pattern restricted to the exact host; the suffix includes password recovery query strings.
-2. Google sign-in: configure the owner's Google Cloud OAuth Client ID and Client Secret in Supabase. Google callback: https://vilgghdzyqdsvbaazphh.supabase.co/auth/v1/callback. Keep the secret out of frontend code and GitHub.
-3. Configure production SMTP for confirmation and recovery emails. Keep email confirmation enabled.
-4. After the owner creates a verified account, explicitly link the existing legacy profile through profiles.auth_user_id without replacing its game data. New signups never become administrators automatically.
-5. Netlify builds production from `nuqatapp/hikmah` on `main` and builds Deploy Previews for pull requests. Review the preview and follow the [coordinated release procedure](docs/OPERATIONS.md#coordinated-release) for backend changes.
+## Putting a change live
 
-Supabase's plugin does not expose Auth URL, Google provider, or SMTP configuration. Verify the current auth settings in the Supabase dashboard before changing them.
+**The website:** merge into `main`. Netlify builds and publishes it by itself. Try the test copy first.
+
+**The backend:** never goes live by itself. Follow [Releasing the backend](docs/OPERATIONS.md#releasing-the-backend).
+
+**The database:** apply the new file from `supabase/migrations/` first, then the backend, then the website. In that order the live site keeps working at every step.
+
+## Undoing a change
+
+| What went wrong | What to do |
+| --- | --- |
+| The website | In Netlify, open Deploys, pick the last good one and press Publish. It takes seconds. Then undo the merge on GitHub, or the next merge brings the problem back |
+| The backend | Release the previous version again: step 6 of [Releasing the backend](docs/OPERATIONS.md#releasing-the-backend) |
+| The database | The migrations so far only add or widen things, so going back to the older backend is normally enough. Never delete a column in a hurry |
+
+Known good points are saved on GitHub under Releases.
+
+## Settings the site needs
+
+They live in Netlify and Supabase, never in the code. `.env.example` lists them for a local copy.
+
+| Name | Where | Secret | What it is |
+| --- | --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Netlify | No | Address of the Supabase project |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Netlify | No | Public login key |
+| `HIKMAH_BACKEND_URL` | Netlify | No | Address of the live game backend |
+| `HIKMAH_BACKEND_TOKEN` | Netlify, production only | **Yes** | The key that lets the website call the backend |
+| `HIKMAH_PREVIEW_BACKEND_URL` | Netlify, Deploy Previews only | No | Address of the test backend |
+| `HIKMAH_PREVIEW_BACKEND_TOKEN` | Netlify, Deploy Previews only | **Yes** | The key for test copies |
+| `HIKMAH_BACKEND_REGION` | Netlify, optional | No | Only to move the backend away from Frankfurt |
+| `NEXT_PUBLIC_SENTRY_DSN` | Netlify | No | Where error reports go. EU addresses only |
+| `SENTRY_ORG` | Netlify | No | Name of the Sentry organisation |
+| `SENTRY_PROJECT` | Netlify, builds only | No | Name of the Sentry project |
+| `SENTRY_AUTH_TOKEN` | Netlify, builds only | **Yes** | Optional. Makes error reports readable |
+| `SENTRY_ISSUES_TOKEN` | Netlify | **Yes** | Read-only. Shows errors in the Health tab |
+| `SENTRY_DSN` | Supabase function secrets | No | The same address, for the backend |
+
+Rules for the keys:
+
+- `HIKMAH_BACKEND_TOKEN` is marked "Contains secret values" in Netlify, for production only, with the scopes Builds, Functions and Runtime. Earlier tries with Functions alone broke the live connection.
+- Never give a secret a name that starts with `NEXT_PUBLIC_`. That would send it to every browser.
+- The database keeps only a scrambled copy of each backend key, in `server_credentials`. To switch a key off, set its `revoked_at`.
+- After changing a setting, publish again and play one game. Netlify can say "saved" when it was not.
+
+## Login settings in Supabase
+
+These are set in the Supabase dashboard, not in the code.
+
+- **Site URL** is `https://hikmahgame.com`, with `/auth/callback` allowed.
+- **Email confirmation** stays on. Emails go out through Resend.
+- **Password rule** must match `lib/password-rules.ts`: at least 8 characters, with letters and digits.
+- **Google** returns to `https://vilgghdzyqdsvbaazphh.supabase.co/auth/v1/callback`. The site's Google button turns on by itself when Google is switched on there.
+- The email texts are in `supabase/templates/`. Changing a file here does not change the email. Paste it into Supabase too.
+
+Details and tests are in [docs/OPERATIONS.md](docs/OPERATIONS.md#auth-url-and-email-configuration).

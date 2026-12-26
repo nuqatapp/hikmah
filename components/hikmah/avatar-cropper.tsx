@@ -1,4 +1,5 @@
 'use client';
+// The "Adjust your photo" window: drag, zoom and save a square photo.
 import {Dialog,DialogContent,DialogDescription,DialogFooter,DialogHeader,DialogTitle} from '@/components/ui/dialog';
 import {Check,ZoomIn,ZoomOut} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
@@ -11,10 +12,12 @@ type Source={image:HTMLImageElement;width:number;height:number};
 
 // Half the visible square, in image pixels. Zoom 1 fits the short side exactly.
 const reach=(s:Source,zoom:number)=>Math.min(s.width,s.height)/(2*zoom);
+// Keeps the photo inside the frame, so no empty edge can show.
 function clamp(s:Source,c:Crop):Crop{
   const zoom=Math.min(MAX_ZOOM,Math.max(1,c.zoom)),half=reach(s,zoom);
   return {zoom,x:Math.min(s.width-half,Math.max(half,c.x)),y:Math.min(s.height-half,Math.max(half,c.y))};
 }
+// Draws the chosen square of the photo onto a canvas of the given size.
 function paint(canvas:HTMLCanvasElement|null,s:Source,c:Crop,size:number){
   const context=canvas?.getContext('2d');
   if(!canvas||!context)return false;
@@ -26,6 +29,7 @@ function paint(canvas:HTMLCanvasElement|null,s:Source,c:Crop,size:number){
   context.drawImage(s.image,c.x-half,c.y-half,half*2,half*2,0,0,size,size);
   return true;
 }
+// Turns the canvas into a picture file.
 const encode=(canvas:HTMLCanvasElement,type:string)=>new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,type,0.9));
 
 // Square crop behind a round mask. Drawing to a canvas and exporting it is what
@@ -60,11 +64,13 @@ export function AvatarCropper({file,t,onCancel,onSave}:{file:File;t:Props['t'];o
   // One on-screen pixel covers this many image pixels at the current zoom.
   const step=(c:Crop)=>source?reach(source,c.zoom)*2/(stage.current?.clientWidth||VIEW):1;
   const spread=()=>{const [a,b]=[...pointers.current.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+  // Finger or mouse down. Two fingers start a pinch to zoom.
   function down(event:React.PointerEvent<HTMLCanvasElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
     pinch.current=pointers.current.size===2?{distance:spread(),zoom:crop.zoom}:null;
   }
+  // Moves the photo with one finger, zooms with two.
   function move(event:React.PointerEvent<HTMLCanvasElement>) {
     const last=pointers.current.get(event.pointerId);
     if(!last)return;
@@ -73,13 +79,16 @@ export function AvatarCropper({file,t,onCancel,onSave}:{file:File;t:Props['t'];o
     if(pointers.current.size===2&&start){const distance=spread();if(start.distance>0)change(c=>({...c,zoom:start.zoom*distance/start.distance}))}
     else if(pointers.current.size===1){const dx=event.clientX-last.x,dy=event.clientY-last.y;change(c=>({...c,x:c.x-dx*step(c),y:c.y-dy*step(c)}))}
   }
+  // Finger or mouse up.
   function up(event:React.PointerEvent<HTMLCanvasElement>) {pointers.current.delete(event.pointerId);pinch.current=null}
+  // The same controls from the keyboard: arrows move, plus and minus zoom.
   function keys(event:React.KeyboardEvent) {
     const by={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
     if(by){event.preventDefault();change(c=>({...c,x:c.x+by[0]*step(c)*12,y:c.y+by[1]*step(c)*12}))}
     else if(event.key==='+'||event.key==='='){event.preventDefault();change(c=>({...c,zoom:c.zoom+0.1}))}
     else if(event.key==='-'){event.preventDefault();change(c=>({...c,zoom:c.zoom-0.1}))}
   }
+  // Makes the final 512 by 512 photo and hands it to profile-form.tsx to upload.
   async function save() {
     if(!source||saving)return;
     setSaving(true);

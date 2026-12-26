@@ -1,4 +1,5 @@
 'use client';
+// Play together: create a room, join one with a code, or accept an invite link.
 import {useRouter} from 'next/navigation';
 import {SignInLink} from './sign-in-link';
 import { type Kind } from '@/lib/game/rules';
@@ -7,7 +8,9 @@ import { ArrowRight,KeyRound,Plus,Users } from 'lucide-react';
 import { useEffect,useState } from 'react';
 import {gameErrorText, api,isActiveGameConflict,kinds,Loading,Picker,PuzzleLanguagePicker,StartGameError,title,type ActiveGame,type Props } from './shared';
 type Invite={id:string|null;code:string;kind:Kind;locale:'en'|'ar';hostName:string;players:number;member:boolean;state:'open'|'member'|'started'|'full'};
+// The "sign in first" box. Also used by My journey, Settings and /admin.
 export function SignIn({t}:{t:Props['t']}){return <div className="panel empty"><KeyRound size={30} style={{margin:'auto'}}/><h2 style={{marginTop:20}}>{t('Your next chapter starts here.','تبدأ رحلتك هنا.')}</h2><p>{t('Sign in to play with friends, keep your progress and earn HR.','سجّل الدخول للعب مع الأصدقاء وحفظ تقدمك وكسب HR.')}</p><SignInLink className="btn" target="_top">{t('Sign in','تسجيل الدخول')}<ArrowRight size={16}/></SignInLink></div>}
+// The page. With an invite code it shows the invitation card, otherwise the two boxes to start or join a room.
 export function Lobby({t,locale,signed,questionLocale,puzzleLanguage,changePuzzleLanguage,refresh,active,invite}:Props&{active:ActiveGame[];invite?:string}){
  const router=useRouter();
  const [kind,setKind]=useState<Kind>('letters'),[code,setCode]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -20,6 +23,7 @@ export function Lobby({t,locale,signed,questionLocale,puzzleLanguage,changePuzzl
   api('invite',undefined,{code:invite}).then(result=>{if(live)setCard({invite:result.invite})}).catch(failure=>{if(live)setCard({error:(failure as Error).message})});
   return()=>{live=false};
  },[invite,signed]);
+ // Creates or joins a room, then opens it.
  async function act(action:string,body:Record<string,unknown>){setBusy(true);setError('');try{const d=await api(action,body);router.push('/play?id='+d.id)}catch(e){
   const message=(e as Error).message;
   if(isActiveGameConflict(message))await refresh();

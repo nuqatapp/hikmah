@@ -1,3 +1,4 @@
+// Page /j/CODE: the link a player sends to invite a friend.
 import {redirect} from 'next/navigation';
 import Hikmah from '@/app/hikmah';
 import {getCurrentUser} from '@/lib/auth';
