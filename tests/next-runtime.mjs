@@ -100,6 +100,7 @@ try {
   const firstPage = await fetch(origin + '/');
   const pageCookie = firstPage.headers.getSetCookie().find(value => value.startsWith('hikmah_guest='));
   assert(pageCookie && pageCookie.includes('HttpOnly') && pageCookie.includes('Secure'), 'the first page carries the guest cookie');
+  assert(!/Max-Age|Expires/i.test(pageCookie), 'the guest cookie ends when the browser closes (guests keep nothing)');
   const visitor = pageCookie.split(';')[0];
   // Calls racing straight after that first page all act as the same guest and none replaces the cookie.
   const racing = await Promise.all(Array.from({length: 6}, () => fetch(origin + '/api/game?action=dashboard', {headers: {Cookie: visitor}})));
