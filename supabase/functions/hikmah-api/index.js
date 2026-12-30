@@ -1725,6 +1725,8 @@ function contentRow(r) {
 var MAX_OPEN_GAMES = 20;
 var MAX_PLAYERS = 5;
 var AWAY_MS = 12e4;
+var RESULT_MS = 2e3;
+var READY_MS = 1e3;
 var PASS = "pass";
 var passed = (attempt) => !!attempt && !Number(attempt.correct) && (attempt.answer === PASS || String(attempt.answer).endsWith(":" + PASS));
 function lockedOut(kind, attempt) {
@@ -1879,12 +1881,12 @@ async function advance(id, user, manual = false) {
   }
   if (!rd.ended_at) return;
   if (r.mode === "solo" && !manual) return;
-  if (r.mode === "multi" && t < rd.ended_at + 6e3) return;
+  if (r.mode === "multi" && t < rd.ended_at + RESULT_MS) return;
   if (r.round >= r.total) {
     await run("UPDATE rooms SET status='finished',updated_at=? WHERE id=? AND round=? AND status='active'", t, id, r.round);
     return;
   }
-  await batch([["UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status='active'", [t, id, r.round]], ["UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)", [t + (r.mode === "multi" ? 2e3 : 0), id, r.round + 1, id, r.round + 1]]]);
+  await batch([["UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status='active'", [t, id, r.round]], ["UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)", [t + (r.mode === "multi" ? READY_MS : 0), id, r.round + 1, id, r.round + 1]]]);
 }
 var FORFEITED = "(m.left_at IS NOT NULL AND NOT (r.status='finished' AND m.left_at>=r.updated_at))";
 function publicId(room, user) {
@@ -1905,7 +1907,7 @@ async function roomState(id, u) {
   const turns = new Set(rd && r.mode === "multi" && !rd.ended_at ? (await many("SELECT user,correct,answer FROM attempts WHERE round=?", rd.id)).filter((a) => lockedOut(r.kind, a)).map((a) => a.user) : []);
   const staying = players.filter((p) => !p.forfeited);
   const nextRoom = r.mode === "multi" && r.status === "finished" ? await one("SELECT r.id,r.status,m.left_at,m.user AS seated FROM rooms r LEFT JOIN members m ON m.room=r.id AND m.user=? WHERE r.id=?", u.id, rematchId(id)) : null;
-  return { next: nextRoom ? { id: nextRoom.id, seated: !!nextRoom.seated && !nextRoom.left_at, open: nextRoom.status === "waiting" } : null, room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total, maxPlayers: MAX_PLAYERS, awayMs: AWAY_MS, forfeit: r.mode === "multi" && r.status === "finished" && staying.length === 1 && players.length > 1 }, round, players: players.map((p) => ({ ...p, user: pub(p.user), done: turns.has(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
+  return { next: nextRoom ? { id: nextRoom.id, seated: !!nextRoom.seated && !nextRoom.left_at, open: nextRoom.status === "waiting" } : null, room: { id: r.id, code: r.code, kind: r.kind, locale: r.locale, mode: r.mode, status: r.status, host: pub(r.host), total: r.total, maxPlayers: MAX_PLAYERS, awayMs: AWAY_MS, resultMs: RESULT_MS, forfeit: r.mode === "multi" && r.status === "finished" && staying.length === 1 && players.length > 1 }, round, players: players.map((p) => ({ ...p, user: pub(p.user), done: turns.has(p.user) })), serverTime: now(), me: pub(u.id), profile: u.signed ? await profile(u.id) : null, history: (await many("SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number", id)).map((h) => ({ ...h, winner: pub(h.winner) })) };
 }
 async function submit(id, roundId, answer, u, skip = false) {
   await advance(id, u.id);
@@ -2639,7 +2641,7 @@ function createReporter(options) {
 }
 
 // backend/version.ts
-var BACKEND_VERSION = "2026-12-05-play-again";
+var BACKEND_VERSION = "2026-12-30-short-wait";
 
 // backend/monitoring.ts
 var reporter = createReporter({ dsn: env2.SENTRY_DSN, surface: "edge-function", release: "hikmah-api@" + BACKEND_VERSION, environment: env2.HIKMAH_ENVIRONMENT || "production" });

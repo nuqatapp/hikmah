@@ -67,6 +67,10 @@ export const MAX_OPEN_GAMES=20;
 export const MAX_PLAYERS=5;
 // How long a player's screen may stay silent during a match before they count as having left.
 export const AWAY_MS=120_000;
+// Between two rounds of a match: how long the answer shows, then how long the next puzzle waits before it opens.
+// Areej chose 3 seconds in all (30 Dec 2026). The screens read RESULT_MS from the room, so they never disagree.
+export const RESULT_MS=2000;
+export const READY_MS=1000;
 const PASS='pass';
 // Whether the player gave up this round.
 const passed=(attempt:{correct:unknown;answer:unknown}|null|undefined)=>!!attempt&&!Number(attempt.correct)&&(attempt.answer===PASS||String(attempt.answer).endsWith(':'+PASS));
@@ -202,9 +206,9 @@ export async function advance(id:string,user:string,manual=false){const r=await 
  }
  if(!rd.ended_at)return;
  if(r.mode==='solo'&&!manual)return;
- if(r.mode==='multi'&&t<rd.ended_at+6000)return;
+ if(r.mode==='multi'&&t<rd.ended_at+RESULT_MS)return;
  if(r.round>=r.total){await run("UPDATE rooms SET status='finished',updated_at=? WHERE id=? AND round=? AND status='active'",t,id,r.round);return;}
- await batch([['UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status=\'active\'',[t,id,r.round]],['UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)',[t+(r.mode==='multi'?2000:0),id,r.round+1,id,r.round+1]]]);
+ await batch([['UPDATE rooms SET round=round+1,updated_at=? WHERE id=? AND round=? AND status=\'active\'',[t,id,r.round]],['UPDATE rounds SET started_at=? WHERE room=? AND number=? AND started_at IS NULL AND EXISTS(SELECT 1 FROM rooms WHERE id=? AND round=?)',[t+(r.mode==='multi'?READY_MS:0),id,r.round+1,id,r.round+1]]]);
 }
 // Other players never see an account id: it contains the login id and would be a permanent tracking key.
 // Inside a room each player is known by a label derived from the room and the account, so it is stable for
@@ -222,7 +226,7 @@ export async function roomState(id:string,u:Awaited<ReturnType<typeof identity>>
  const staying=players.filter(p=>!p.forfeited);
  // After a match, the room Play again opened. A player already seated there is taken to it.
  const nextRoom=r.mode==='multi'&&r.status==='finished'?await one('SELECT r.id,r.status,m.left_at,m.user AS seated FROM rooms r LEFT JOIN members m ON m.room=r.id AND m.user=? WHERE r.id=?',u.id,rematchId(id)):null;
- return {next:nextRoom?{id:nextRoom.id,seated:!!nextRoom.seated&&!nextRoom.left_at,open:nextRoom.status==='waiting'}:null,room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total,maxPlayers:MAX_PLAYERS,awayMs:AWAY_MS,forfeit:r.mode==='multi'&&r.status==='finished'&&staying.length===1&&players.length>1},round,players:players.map(p=>({...p,user:pub(p.user),done:turns.has(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
+ return {next:nextRoom?{id:nextRoom.id,seated:!!nextRoom.seated&&!nextRoom.left_at,open:nextRoom.status==='waiting'}:null,room:{id:r.id,code:r.code,kind:r.kind,locale:r.locale,mode:r.mode,status:r.status,host:pub(r.host),total:r.total,maxPlayers:MAX_PLAYERS,awayMs:AWAY_MS,resultMs:RESULT_MS,forfeit:r.mode==='multi'&&r.status==='finished'&&staying.length===1&&players.length>1},round,players:players.map(p=>({...p,user:pub(p.user),done:turns.has(p.user)})),serverTime:now(),me:pub(u.id),profile:u.signed?await profile(u.id):null,history:(await many('SELECT number,winner,outcome,ended_at FROM rounds WHERE room=? AND ended_at IS NOT NULL ORDER BY number',id)).map(h=>({...h,winner:pub(h.winner)}))};
 }
 // Checks an answer. The first correct one wins the round, and HR is paid only the first time a player solves that
 // puzzle. Word games allow 3 guesses, Multiple Choice allows 1. With "skip", it takes 5 HR and ends the round (solo).

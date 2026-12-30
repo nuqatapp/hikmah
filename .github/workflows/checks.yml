@@ -32,7 +32,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --prod --audit-level low
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm run test:game
@@ -45,9 +44,28 @@ jobs:
       - run: node tests/monitoring-scrub.mjs
       - run: node tests/avatar-privacy.mjs
       - run: pnpm run build:backend
+      # The built backend in the repository must be exactly what the source builds.
+      - run: git diff --exit-code supabase/functions
       - run: node tests/postgres-admin.mjs
         env:
           HIKMAH_TEST_DATABASE_URL: postgresql://postgres:hikmah-test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/hikmah_test
+      - run: node tests/fast-taps.mjs
       - run: pnpm run build
       - run: node tests/next-runtime.mjs
       - run: node tests/auth-runtime.mjs
+  # On its own, so a new warning about somebody else's package shows red here without hiding whether the game works.
+  # It still has to be green, like every check.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level low

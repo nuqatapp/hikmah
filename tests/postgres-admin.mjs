@@ -204,6 +204,34 @@ try{
   assert(rewards[0].amount>0);
   console.log('Passed PostgreSQL admin authorization, solo rewards, and a two-account multiplayer race with one reward.');
 
+  // Five phones at one table ask for the next puzzle in the same instant. Nobody gets an error, everyone gets the
+  // same puzzle, and it opens about 3 seconds after the right answer.
+  const table=[admin,player];
+  for(const digit of ['3','4','5']){
+    const authUserId=[8,4,4,4,12].map((length,part)=>part===2?'4'+digit.repeat(3):part===3?'8'+digit.repeat(3):digit.repeat(length)).join('-');
+    const extra={id:'sb_'+authUserId,authUserId,name:'CI player '+digit,signed:true};
+    await sql`INSERT INTO auth.users(id) VALUES (${authUserId})`;
+    assert.equal((await request(extra,'consent',consent)).status,200);table.push(extra);
+  }
+  const five=await (await request(admin,'create',{kind:'letters',locale:'ar',mode:'multi'})).json();
+  for(const friend of table.slice(1))assert.equal((await request(friend,'join',{code:five.code})).status,200);
+  let turn=(await (await request(admin,'start',{id:five.id})).json()).state.round;
+  for(let n=1;n<=3;n++){
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,turn.startedAt-Date.now())+20));
+    const [kept]=await sql`SELECT snapshot FROM hikmah.rounds WHERE id=${turn.id}`;
+    const solved=await (await request(table[n],'answer',{id:five.id,roundId:turn.id,answer:JSON.parse(kept.snapshot).answer})).json();
+    assert.equal(solved.correct,true);
+    const {endedAt}=solved.state.round,{resultMs}=solved.state.room;
+    await new Promise(resolve=>setTimeout(resolve,endedAt+resultMs-Date.now()+5));
+    const asked=await Promise.all(table.map(friend=>request(friend,'room',null,{id:five.id})));
+    assert.deepEqual(asked.map(result=>result.status),[200,200,200,200,200],'five phones asking at once');
+    const seen=(await Promise.all(asked.map(result=>result.json()))).map(state=>state.round);
+    assert(seen.every(round=>round.number===n+1&&round.id===seen[0].id&&round.startedAt===seen[0].startedAt));
+    const gap=seen[0].startedAt-endedAt;assert(gap>=3000&&gap<3600,'the wait was '+gap+' ms');
+    turn=seen[0];
+  }
+  console.log('Passed PostgreSQL five-player rounds: the next puzzle opens about 3 seconds after the right answer.');
+
   // Health: counted failures, release header on every response, administrator-only summary.
   const {BACKEND_VERSION}=await import('../supabase/functions/hikmah-api/index.js');
   const raw=(query,init={})=>handleBackend(new Request('https://backend.invalid/?'+new URLSearchParams(query),{method:'POST',...init,headers:{'x-hikmah-server-token':token,'content-type':'application/json',...init.headers}}));
