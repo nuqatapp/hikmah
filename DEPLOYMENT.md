@@ -1,6 +1,6 @@
 # Where Hikmah runs, and how to change or undo a release
 
-Checked against Netlify and Supabase on 26 December 2026. Older records are in [docs/HISTORY.md](docs/HISTORY.md).
+Checked against Netlify and Supabase on 30 December 2026. Older records are in [docs/HISTORY.md](docs/HISTORY.md).
 
 ## Where things run
 
@@ -9,7 +9,7 @@ Checked against Netlify and Supabase on 26 December 2026. Older records are in [
 | Live site | https://hikmahgame.com | Netlify project `hikmah-wisdom-games` (`bfba38b2-602d-4890-8048-d6c6a0e4f7ea`) |
 | Test copies | A link in each pull request | Netlify Deploy Previews of the same project |
 | Database, login, photos | Supabase, Frankfurt | Project `vilgghdzyqdsvbaazphh` |
-| Backend for the live site | Supabase Edge Function | `hikmah-api-integrity`, release `2026-12-05-play-again`, built from commit `03da26b` |
+| Backend for the live site | Supabase Edge Function | `hikmah-api-integrity`, release `2026-12-30-short-wait`, built from commit `1497e84` |
 | Backend for test copies | Supabase Edge Function | `hikmah-api-candidate`, the same release |
 | Old backend | Supabase Edge Function | `hikmah-api`. **Retired** on 26 December 2026: it only answers "retired" |
 | Code | https://github.com/nuqatapp/hikmah | Branch `main` is what is live |
