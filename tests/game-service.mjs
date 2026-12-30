@@ -96,6 +96,19 @@ async function begin(kind,...players){const m=await s.createRoom(kind,'en','mult
 async function current(m,u){const st=await s.roomState(m.id,u),rd=st.round&&await s.one('SELECT * FROM rounds WHERE id=?',st.round.id);return {st,rd,snap:rd&&JSON.parse(rd.snapshot)};}
 // The results pause, then the short countdown into the next round.
 async function nextRound(m,...players){await wait(m,6100,...players);await wait(m,2500,...players);}
+{
+ // Between two rounds: 2 seconds to see the answer, then the next puzzle opens 1 second later. 3 seconds in all.
+ const m=await begin('letters',a,b),{rd,snap,st}=await current(m,a);
+ assert.equal(st.room.resultMs,2000,'the screens are told how long the answer shows');
+ assert((await s.submit(m.id,rd.id,solve(snap),a)).correct);const ended=clock;
+ clock=ended+1999;assert.equal((await s.roomState(m.id,b)).round.number,1,'the answer stays for 2 full seconds');
+ clock=ended+2000;const next=(await s.roomState(m.id,b)).round;
+ assert.equal(next.number,2);assert.equal(next.startedAt-ended,3000,'3 seconds from the right answer to the next puzzle');
+ const early=await s.one('SELECT * FROM rounds WHERE id=?',next.id);
+ await assert.rejects(()=>s.submit(m.id,next.id,solve(JSON.parse(early.snapshot)),b),/not started yet/,'nobody can answer before it opens');
+ clock=next.startedAt;assert((await s.submit(m.id,next.id,solve(JSON.parse(early.snapshot)),b)).correct);
+ await s.leaveRoom(m.id,b.id);
+}
 const wrongChoice=snap=>(Number(snap.answer)+1)%snap.choices.length;
 // Everyone polls like an open screen does, so nobody counts as disconnected while time passes.
 async function wait(m,ms,...players){for(let left=ms;left>0;left-=Math.min(left,10000)){clock+=Math.min(left,10000);for(const p of players)await s.roomState(m.id,p);}}

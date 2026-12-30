@@ -126,13 +126,13 @@ stateDiagram-v2
   finished --> [*]: Play again opens a new room
 ```
 
-There is no clock running on the server. Each player's screen asks for the room about every second (every 1.2 seconds in `play.tsx`). When it asks, `advance` in `service.ts` looks at the time and does what is due: closes a round, opens the next one, or removes someone who is away.
+There is no clock running on the server. Each player's screen asks for the room about every second (every 1.2 seconds in `play.tsx`). While an answer is showing it asks at the exact moment the next puzzle is due (`nextAsk`), so every phone has the puzzle before the round opens. When it asks, `advance` in `service.ts` looks at the time and does what is due: closes a round, opens the next one, or removes someone who is away.
 
 | Moment | Rule |
 | --- | --- |
 | Start | The first round opens 3 seconds after the host presses Start |
 | A round ends | At the first right answer, at the time limit, or when nobody has a try left |
-| Between rounds | 6 seconds to see the answer, then 2 more before the next puzzle |
+| Between rounds | 3 seconds in all: 2 to see the answer, then 1 before the next puzzle opens (`RESULT_MS` and `READY_MS` in `service.ts`) |
 | Host away 45 seconds | Another player becomes host |
 | Player away 2 minutes | Out of the match |
 | One player left | That player wins |

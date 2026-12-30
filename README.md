@@ -82,6 +82,7 @@ Three things not to edit by hand:
 | HR for a right answer | `reward` in `lib/game/rules.ts` |
 | Welcome HR or the price of a skip | `ensureProfile` and `submit` in `lib/game/service.ts`, and the words in `home.tsx` and `lib/game/errors.ts` |
 | Players per match, or minutes away | `MAX_PLAYERS` and `AWAY_MS` in `lib/game/service.ts`, and the words in `how-to-play.tsx` and `lobby.tsx` |
+| The wait between rounds | `RESULT_MS` and `READY_MS` in `lib/game/service.ts`. Keep `READY_MS` at 1 second or more, so slow phones get the puzzle before it opens |
 | Rounds per match | `MATCH_ROUNDS` in `lib/game/service.ts`. The database also checks this number, so add a migration first |
 | Badges for match wins | `badgeName` in `components/hikmah/shared.tsx` |
 | Words on a screen | The screen's file in `components/hikmah/`. Look for `t('English','Arabic')` |
@@ -119,6 +120,7 @@ GitHub runs all of these for every pull request. A red cross means it must not b
 | `pnpm test:blank` | The missing word is hidden everywhere in a proverb |
 | `node tests/privacy-lifecycle.mjs` | Accepting the terms, downloading data, deleting an account |
 | `node tests/room-polling.mjs` | The play screen keeps up with a match |
+| `node tests/fast-taps.mjs` | Two pretend phones play a match in a real browser: fast letters all count, and the next puzzle comes in about 3 seconds |
 | `node tests/game-transport.mjs`, `node tests/backend-proxy.mjs` | The road between screen, website and backend |
 | `node tests/monitoring-scrub.mjs` | Error reports carry nothing personal |
 | `node tests/avatar-privacy.mjs` | Photos are stored without hidden details |

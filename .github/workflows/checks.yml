@@ -45,9 +45,12 @@ jobs:
       - run: node tests/monitoring-scrub.mjs
       - run: node tests/avatar-privacy.mjs
       - run: pnpm run build:backend
+      # The built backend in the repository must be exactly what the source builds.
+      - run: git diff --exit-code supabase/functions
       - run: node tests/postgres-admin.mjs
         env:
           HIKMAH_TEST_DATABASE_URL: postgresql://postgres:hikmah-test@127.0.0.1:${{ job.services.postgres.ports[5432] }}/hikmah_test
+      - run: node tests/fast-taps.mjs
       - run: pnpm run build
       - run: node tests/next-runtime.mjs
       - run: node tests/auth-runtime.mjs

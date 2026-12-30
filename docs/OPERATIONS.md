@@ -136,6 +136,17 @@ Order matters:
 Rollback: redeploy the previous entry file (`2026-12-05-code-limit`) and republish the previous frontend. The widened check can stay; nine-round rooms created meanwhile play out normally on the older backend, which reads the round count from each room.
 
 
+### Fast letters and a 3 second wait (`2026-12-30-short-wait`)
+
+Areej played with friends on 30 December 2026 and found two problems. The wait between rounds was 8 to 9.7 seconds (6 seconds of answer, 2 of countdown, and up to one more until a phone asked). And when two thumbs tapped the letters fast, letters got lost, because a phone's normal click belongs to one finger at a time. She chose both changes.
+
+- **Backend:** `RESULT_MS` (2 seconds) and `READY_MS` (1 second) in `lib/game/service.ts`. The room now tells the screens `resultMs`. No database change.
+- **Website:** `touch-button.tsx` counts a letter when the finger touches, and takes it back when the touch becomes a scroll. `nextAsk` in `play.tsx` makes every phone ask at the moment the next puzzle is due.
+
+Order: the website first, then the backend. The new website with the old backend waits as before. An old page left open with the new backend still works, but can get a puzzle up to about a second late until it is refreshed.
+
+Rollback: redeploy the backend entry file with commit `03da26bbb11e61affd4a24449f625d0c79a0e345` (`2026-12-05-play-again`), and publish the previous website. Either one can go back alone.
+
 ### Google sign-in and nicknames (26 December 2026)
 
 A player who joins through Google (or any provider other than Hikmah's own email sign-up) starts with a neutral name such as "Player 2". Their Google name is never written as their public nickname. On their first visit the guardian and consent step also asks for a nickname, with the Google name offered in the box and a note that other players will see it; they keep it or change it. The suggestion comes from `/api/account/suggested-name`, returned only to that signed-in player. `lib/auth.ts` decides this from `app_metadata.provider`. The Google name itself stays only in Supabase Auth's private user record. Keep Google sign-in off in Supabase until this release is live.
